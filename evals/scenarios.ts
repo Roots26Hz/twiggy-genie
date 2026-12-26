@@ -92,6 +92,8 @@ function intentScenario(i: Intent): Scenario {
       }
       const { order, problems } = await complete(s, first);
       if (order && named) problems.push(...fail(!names(order).some((n) => named.every((w) => n.includes(w))), "ordered a different dish"));
+      const count = order?.items.reduce((n, l) => n + l.quantity, 0) ?? 1;
+      if (!/for two/.test(i.text)) problems.push(...fail(count !== 1, `asked for one dish, ordered ${count}`));
       if (order && /for two/.test(i.text)) problems.push(...fail(order.items.reduce((n, l) => n + l.quantity, 0) !== 2, "did not order for two"));
       return problems;
     },
@@ -112,14 +114,17 @@ const extra: [name: string, profile: Profile, run: Check][] = [
   }],
   ["remove the paneer from a two-dish cart", veg("Delhi"), async (s) => {
     await s.say("order paneer butter masala from Tadka Express 33");
+    const first = await s.cart();
     await s.say("add a jeera rice from the same place");
+    const both = await s.cart();
     await s.say("remove the paneer");
     const cart = await s.cart();
-    return [...fail(names(cart).some((n) => n.includes("paneer")), "paneer is still there"), ...fail(!names(cart).some((n) => n.includes("jeera rice")), "jeera rice is missing")];
+    return [...fail(first.item_count !== 1, `asked for one paneer, got ${first.item_count}`), ...fail(both.item_count !== 2, `asked for one of each, got ${both.item_count} items`), ...fail(names(cart).some((n) => n.includes("paneer")), "paneer is still there"), ...fail(!names(cart).some((n) => n.includes("jeera rice")), "jeera rice is missing")];
   }],
   ["swap for something less spicy", veg("Bengaluru"), async (s) => {
     await s.say("order kadai paneer");
     const before = (await s.cart()).items[0];
+    if (before && before.quantity !== 1) return [`asked for one, got ${before.quantity}`];
     await s.say("swap the paneer for something less spicy");
     const after = (await s.cart()).items;
     return [...fail(!before, "nothing was added at first"), ...fail(after.length !== 1 || !before || after[0]!.spice_level >= before.spice_level, "did not swap for a milder dish")];

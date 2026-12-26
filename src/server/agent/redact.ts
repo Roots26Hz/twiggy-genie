@@ -45,7 +45,7 @@ export function forModel(tool: string, output: ToolOutput): string {
           `${r.restaurant_id} ${r.name} (${r.cuisine}, ${r.rating}★, ${r.eta_minutes}min, ${r.matching_dish_count} matches)\n  ` +
           r.dishes.map(dishLine).join("\n  "),
       );
-      return [rows.join("\n") || "No results.", ...output.notes].join("\n");
+      return [rows.join("\n") || "No results. Nothing here can be suggested by name. Search again with other words or fewer filters first.", ...output.notes].join("\n");
     }
     case "get_menu":
       return [

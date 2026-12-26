@@ -19,7 +19,7 @@ beforeAll(async () => {
   db = await testDb();
 });
 
-type Scripted = { tool: string; args?: Record<string, unknown> } | { text: string };
+type Scripted = { tool: string; args?: Record<string, unknown> } | { parallel: { tool: string; args?: Record<string, unknown> }[] } | { text: string };
 let modelSeq = 0;
 
 /** A model that follows a script, one entry per step. */
@@ -31,7 +31,7 @@ function scripted(steps: Scripted[]): Candidate {
       const step = queue.shift() ?? { text: "Done." };
       const body = "text" in step
         ? [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: step.text }, { type: "text-end", id: "t" }]
-        : [{ type: "tool-call", toolCallId: `c${Math.random()}`, toolName: step.tool, input: JSON.stringify(step.args ?? {}) }];
+        : ("parallel" in step ? step.parallel : [step]).map((c) => ({ type: "tool-call", toolCallId: `c${Math.random()}`, toolName: c.tool, input: JSON.stringify(c.args ?? {}) }));
       const reason = "text" in step ? "stop" : "tool-calls";
       return { stream: simulateReadableStream({ chunks: [{ type: "stream-start", warnings: [] }, ...body, { type: "finish", finishReason: { unified: reason, raw: undefined }, usage }] as never }) };
     },
@@ -132,6 +132,15 @@ describe("ordering with a model", () => {
     expect((await viewCart(db, user)).items).toEqual([]);
     expect(c.state).toMatchObject({ avoid: ["peanut"], maxTotal: 300 });
   });
+  it("runs parallel calls in order and ignores a repeated add", async () => {
+    const { user } = await makeUser(db);
+    const genie = chat(user);
+    const add = { tool: "add_to_cart", args: { dish_id: "D0001" } };
+    const reply = await genie.send("order the mysore masala dosa", [scripted([{ parallel: [add, add, { tool: "preview_order" }] }])]);
+    expect((await viewCart(db, user)).item_count).toBe(1);
+    expect(reply.confirm).toEqual({ stage: 1, total: 343 });
+  });
+
   it("does not let the model cancel an order the user did not ask to cancel", async () => {
     const { user } = await makeUser(db);
     const c = chat(user);
@@ -164,6 +173,21 @@ describe("provider fallback", () => {
     const rows = await db.select().from(llmUsage).where(eq(llmUsage.userId, user.id));
     expect(rows.map((r) => [r.outcome, r.inputTokens])).toEqual([["rate_limited", 0], ["ok", 10]]);
   });
+  it("finishes in basic mode when providers drop out after a search", async () => {
+    const { user } = await makeUser(db);
+    let calls = 0;
+    const search = scripted([{ tool: "search_restaurants", args: { query: "masala dosa" } }]);
+    const flaky = new MockLanguageModelV4({
+      doStream: async (options) => {
+        if (calls++) throw new APICallError({ message: "quota", url: "x", requestBodyValues: {}, statusCode: 429 });
+        return search.model.doStream(options);
+      },
+    });
+    const reply = await chat(user).send("order a masala dosa", [{ provider: "mock", modelId: `flaky${modelSeq++}`, model: flaky }]);
+    expect(reply.engine).toBe("basic");
+    expect(reply.confirm?.stage).toBe(1);
+  });
+
   it("answers in basic mode when every provider is down", async () => {
     const { user } = await makeUser(db, { diet: "veg", allergens: ["peanut"] });
     const result = await chat(user).send("order something spicy under 300 that arrives in 30 minutes, no peanuts", [failing(429), failing(503)]);

@@ -47,16 +47,18 @@ export class AllProvidersFailedError extends Error {
   }
 }
 
-const FIRST_BYTE_TIMEOUT_MS = 20_000;
+const FIRST_BYTE_TIMEOUT_MS = 9_000;
 /** Per process. Skips a provider that just said its quota is used up. */
 const coolingUntil = new Map<string, number>();
 
 function cooldownMs(error: unknown): number {
   if (!APICallError.isInstance(error)) return 5_000;
   if (error.statusCode === 429) {
-    const retryAfter = Number(error.responseHeaders?.["retry-after"]);
-    const daily = /per day|daily|PerDay|RPD|TPD/i.test(`${error.message} ${error.responseBody ?? ""}`);
-    return Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : daily ? 15 * 60_000 : 20_000;
+    const detail = `${error.message} ${error.responseBody ?? ""}`;
+    const retryAfter = Number(error.responseHeaders?.["retry-after"] ?? /retry in ([\d.]+)s/i.exec(detail)?.[1]);
+    const daily = /per day|daily|PerDay|RPD|TPD/i.test(detail);
+    if (daily) return Math.max(15 * 60_000, (retryAfter || 0) * 1000);
+    return Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 20_000;
   }
   // A bad key or a retired model will not fix itself in seconds.
   return error.statusCode && error.statusCode < 500 && error.statusCode !== 408 ? 10 * 60_000 : 5_000;
@@ -90,7 +92,8 @@ export function fallbackModel(candidates: Candidate[], onAttempt: (a: Attempt) =
         const limited = APICallError.isInstance(error) && error.statusCode === 429;
         record(limited ? "rate_limited" : "error");
         coolingUntil.set(key, Date.now() + cooldownMs(error));
-        console.warn(`[genie] ${key} unavailable: ${error instanceof Error ? error.message.slice(0, 200) : "unknown"}`);
+        const quota = APICallError.isInstance(error) ? /"quotaId":\s*"([^"]+)"/.exec(error.responseBody ?? "")?.[1] : undefined;
+        console.warn(`[genie] ${key} unavailable: ${quota ?? (error instanceof Error ? error.message.slice(0, 200) : "unknown")}`);
       } finally {
         clearTimeout(timer);
       }

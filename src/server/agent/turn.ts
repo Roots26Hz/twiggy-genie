@@ -23,9 +23,10 @@ import { SYSTEM_PROMPT, turnContext } from "./prompt";
 import { configuredCandidates, fallbackModel, type Attempt, type Candidate } from "./providers";
 import { forModel } from "./redact";
 import { extractMaxTotal, isHinglish } from "./request";
-import { guardedCall, MODEL_TOOLS, placeConfirmedOrder, say, tracedCall, type AgentState, type TurnContext } from "./toolbox";
+import { guardedCall, MODEL_TOOLS, placeConfirmedOrder, say, tracedCall, withUserLimits, type AgentState, type TurnContext } from "./toolbox";
 
 const MAX_STEPS = 8;
+const READ_ONLY = new Set(["search_restaurants", "get_menu", "view_cart", "track_order"]);
 const PER_USER_DAILY_TURNS = 120;
 
 export interface TurnInput {
@@ -200,10 +201,15 @@ async function runModelTurn(input: TurnInput, ctx: TurnContext, cart: ToolOutput
   });
 
   let produced = false;
+  /** Text shown, or anything beyond looking things up. Until then a restart repeats nothing. */
+  let committed = false;
   for await (const chunk of toUIMessageStream<ToolSet, GenieMessage>({ stream: result.stream, sendStart: false, sendFinish: false, sendReasoning: false })) {
     if (chunk.type === "error") break;
     if (chunk.type === "text-delta" || chunk.type.startsWith("tool-")) produced = true;
-    ctx.writer.write(chunk);
+    if (chunk.type === "text-delta" || (chunk.type === "tool-input-available" && !READ_ONLY.has(chunk.toolName))) committed = true;
+    // Show the arguments that were really sent, after the user's limits were attached.
+    const shown = chunk.type === "tool-input-available" ? { ...chunk, input: withUserLimits(ctx, chunk.toolName, (chunk.input ?? {}) as Record<string, unknown>) } : chunk;
+    ctx.writer.write(shown);
   }
   const steps = await Promise.resolve(result.steps).then((all) => all.map((s) => s.usage), () => []);
   await logAttempts(input.db, input.user.id, attempts, steps);
@@ -223,8 +229,8 @@ async function runModelTurn(input: TurnInput, ctx: TurnContext, cart: ToolOutput
     });
     return true;
   }
-  if (!produced) return false;
-  // Something was already shown, so restarting in basic mode could repeat an action.
+  if (!committed) return false;
+  // Something was already said or changed, so restarting in basic mode could repeat an action.
   if (ctx.state.pending?.turn !== ctx.state.turn) {
     say(ctx, "I lost my connection partway through. Your cart is saved, so just tell me how to continue.");
   }

@@ -36,7 +36,7 @@ export function TopBar({ place }: { place: string }) {
           <Wordmark href="/genie" />
         </div>
         <p className="ml-auto max-w-[45vw] truncate text-sm text-muted sm:order-3 sm:max-w-64">{place}</p>
-        <nav aria-label="Main" className="order-3 -mx-1 flex w-full gap-1 sm:order-2 sm:mx-0 sm:w-auto">
+        <nav aria-label="Main" className="order-3 -mx-2 flex w-full sm:gap-1 sm:order-2 sm:mx-0 sm:w-auto">
           {LINKS.map(({ href, label }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
@@ -47,11 +47,11 @@ export function TopBar({ place }: { place: string }) {
                 className={`border-b-2 px-2 py-2.5 text-[0.9375rem] sm:px-3 sm:py-[19px] ${active ? "border-accent font-semibold" : "border-transparent text-ink-2 hover:text-ink"}`}
               >
                 {label}
-                {href === "/genie" && cart.item_count > 0 && !active && <span className="ml-1.5 text-sm text-muted tabular-nums">({cart.item_count})</span>}
+                {href === "/genie" && cart.item_count > 0 && !active && <span className="ml-1 text-sm text-muted tabular-nums sm:ml-1.5">({cart.item_count})</span>}
               </Link>
             );
           })}
-          <button type="button" onClick={logout} className="ml-auto px-2 text-sm text-muted hover:text-ink sm:ml-2">
+          <button type="button" onClick={logout} className="ml-auto px-1 text-sm whitespace-nowrap text-muted hover:text-ink sm:ml-2 sm:px-2">
             Log out
           </button>
         </nav>

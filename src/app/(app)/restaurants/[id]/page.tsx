@@ -21,7 +21,7 @@ export default async function MenuPage({ params }: PageProps<"/restaurants/[id]"
   const { restaurant: r, dishes, excluded } = menu;
   const unavailable = !r.is_open || !r.delivers_to_user;
   return (
-    <main className="mx-auto grid max-w-6xl gap-x-12 gap-y-10 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <main className="mx-auto grid max-w-6xl gap-x-12 gap-y-10 px-4 pt-10 pb-24 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0">
         <h1 className="text-3xl">{r.name}</h1>
         <p className="mt-2 text-ink-2">{r.cuisine}, rated {r.rating.toFixed(1)}. Open {r.open_hours}.</p>
@@ -31,7 +31,7 @@ export default async function MenuPage({ params }: PageProps<"/restaurants/[id]"
             {r.is_open ? `This restaurant delivers in ${r.city}, not ${user.city}.` : "Closed right now. You can look, but not order."}
           </p>
         )}
-        <CartProblem className="mt-6" />
+        <CartProblem className="sticky top-28 z-10 mt-6 sm:top-20" />
         <h2 className="mt-10 text-xl">Dishes that suit you</h2>
         {dishes.length ? (
           <ul className="mt-2 divide-y divide-rule">

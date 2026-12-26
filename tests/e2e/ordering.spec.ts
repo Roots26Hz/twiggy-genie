@@ -72,7 +72,7 @@ test("browse a menu, edit the cart by hand and review with Genie", async ({ page
   await page.goto("/restaurants/R001");
   await page.getByRole("button", { name: "Add Mysore Masala Dosa to cart" }).first().click();
   await page.getByRole("button", { name: "One more Mysore Masala Dosa" }).first().click();
-  await expect(page.getByText("₹686").first()).toBeVisible();
+  await expect(page.getByText("₹686").filter({ visible: true }).first()).toBeVisible();
   await shot(page, "menu");
   await page.getByRole("button", { name: "Review order" }).click();
   await expect(page.getByRole("button", { name: "Yes, place order" })).toBeVisible({ timeout: 30_000 });

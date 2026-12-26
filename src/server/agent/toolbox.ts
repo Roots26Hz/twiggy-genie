@@ -41,6 +41,10 @@ export interface TurnContext {
   statedMaxTotal: number | null | undefined;
   writer: UIMessageStreamWriter<GenieMessage>;
   toolCalls: number;
+  /** Models may call tools in parallel. Running them one by one keeps "add, then preview" in that order. */
+  queue?: Promise<unknown>;
+  /** Dishes the model has added this turn. */
+  added?: Set<unknown>;
 }
 
 const refusal = (code: string, message: string) => ({ error: { code, message } });
@@ -49,7 +53,7 @@ const refusal = (code: string, message: string) => ({ error: { code, message } }
  * Attaches the limits the user has stated to a call, whoever is making it, so a
  * forgetful model cannot drop them. Returns the arguments that will really be sent.
  */
-function withUserLimits(ctx: TurnContext, name: string, input: Record<string, unknown>): Record<string, unknown> {
+export function withUserLimits(ctx: TurnContext, name: string, input: Record<string, unknown>): Record<string, unknown> {
   const { state } = ctx;
   const args = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
   if (name !== "search_restaurants" && name !== "add_to_cart") return args;
@@ -98,7 +102,18 @@ async function execute(ctx: TurnContext, name: string, args: Record<string, unkn
 
 /** Every call the model makes goes through here. */
 export function guardedCall(ctx: TurnContext, name: string, input: Record<string, unknown>): Promise<ToolOutput> {
-  return execute(ctx, name, withUserLimits(ctx, name, input));
+  const run = async () => {
+    const args = withUserLimits(ctx, name, input);
+    const adds = name === "add_to_cart" && args.mode !== "set";
+    // Quantity says how many. The same dish added twice in one turn is a model repeating itself.
+    if (adds && ctx.added?.has(args.dish_id)) return execute(ctx, "view_cart", {});
+    const output = await execute(ctx, name, args);
+    if (adds && !output.error) (ctx.added ??= new Set()).add(args.dish_id);
+    return output;
+  };
+  const result = (ctx.queue ?? Promise.resolve()).then(run, run);
+  ctx.queue = result.catch(() => undefined);
+  return result;
 }
 
 /** The same guarded call, made by code and shown in the same trace as the model's own. */

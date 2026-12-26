@@ -86,7 +86,7 @@ export default async function LandingPage() {
           <ol className="divide-y divide-paper/20 border-y border-paper/20 text-lg">
             {["Create an account and a token", "Add the server address to your assistant", "Ask it for dinner, then approve the bill"].map((step, i) => (
               <li key={step} className="flex gap-5 py-5">
-                <span className="font-display text-marigold tabular-nums">{i + 1}</span>
+                <span className="w-4 shrink-0 font-display text-marigold">{i + 1}</span>
                 {step}
               </li>
             ))}
