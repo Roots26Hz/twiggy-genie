@@ -74,6 +74,19 @@ yes, but it does guarantee that a preview came first and that nothing changed si
 The first two are prompt rules checked by evals. Spending limits and allergies in the message are also read by
 code (`request.ts`, `safety.ts`) and attached to every tool call, so the model cannot forget them.
 
+## When a model misbehaves or drops out
+
+| What happens | What the code does |
+| --- | --- |
+| It calls several tools at once | Runs them one at a time, in order, so "add, then preview" stays in that order |
+| It adds the same dish twice in one turn | Ignores the second add |
+| The provider refuses the request | Tries the next model, and rests the one that refused |
+| The connection drops before anything was said or changed | Tries once more, then answers in basic mode |
+| It drops after the cart changed | Says so and shows the current bill, so the user can check it |
+| The user says "the first one" | Uses the order in which the reply named the options |
+
+Each reply is held until it is complete, so half a sentence is never shown. Tool steps still appear live.
+
 ## Data model
 
 ```mermaid
@@ -112,6 +125,7 @@ Also `rate_limits` (fixed-window counters) and `llm_usage` (one row per provider
 | Search ranks in code after loading the city's dishes | Simple, testable, and explains exclusions | Fine for 3,000 dishes, not for 3 million |
 | Instruction-like descriptions are withheld whole | A cleverly worded remainder cannot get through | An innocent description could occasionally be hidden |
 | Rule-based basic mode when AI quotas run out | Ordering keeps working at no cost | Understands fewer phrasings, and the UI says so |
+| Functions and database both in Singapore | Database round trips stay short | Farther from users than Mumbai would be |
 | Bearer tokens, not OAuth | Works with Cursor, Claude Code and Inspector today | Some hosted assistants accept only OAuth |
 
 ## Rules the dataset left open

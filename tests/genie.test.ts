@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { GenieMessage } from "../src/lib/genie";
 import { openMcpSession } from "../src/server/agent/mcp-client";
 import type { Candidate } from "../src/server/agent/providers";
-import { initialState, type AgentState } from "../src/server/agent/toolbox";
+import { inMentionedOrder, initialState, type AgentState } from "../src/server/agent/toolbox";
 import { runTurn } from "../src/server/agent/turn";
 import type { Db } from "../src/server/db/client";
 import { llmUsage, type User } from "../src/server/db/schema";
@@ -165,6 +165,22 @@ it("previews from the cart button without a model, and still waits for yes", asy
   expect(await orderCount(user)).toBe(1);
 });
 
+it("asks what to eat when the first message is a bare yes", async () => {
+  const { user } = await makeUser(db);
+  const reply = await chat(user).send("yes", [scripted([{ tool: "add_to_cart", args: { dish_id: "D0001" } }])]);
+  expect(reply.text).toContain("What would you like to eat?");
+  expect((await viewCart(db, user)).items).toEqual([]);
+});
+
+it("lists shown dishes in the order the reply named them", () => {
+  const dish = (name: string, restaurant: string) => ({ dish_id: name + restaurant, name, price: 1, restaurant });
+  const found = [dish("Jeera Rice", "Dragon Express 9"), dish("Kadai Paneer", "Tadka Express 33"), dish("Dal Fry", "Tadka Express 33")];
+  const order = (reply: string) => inMentionedOrder(found, reply).map((d) => d.name);
+  expect(order("Try Tadka Express or Dragon Express.")).toEqual(["Kadai Paneer", "Dal Fry", "Jeera Rice"]);
+  expect(order("Dal Fry from Tadka Express, or Jeera Rice?")[0]).toBe("Dal Fry");
+  expect(order("What sounds good?")).toEqual(["Jeera Rice", "Kadai Paneer", "Dal Fry"]);
+});
+
 describe("provider fallback", () => {
   it("moves to the next provider on a rate limit and logs both attempts", async () => {
     const { user } = await makeUser(db);
@@ -186,6 +202,47 @@ describe("provider fallback", () => {
     const reply = await chat(user).send("order a masala dosa", [{ provider: "mock", modelId: `flaky${modelSeq++}`, model: flaky }]);
     expect(reply.engine).toBe("basic");
     expect(reply.confirm?.stage).toBe(1);
+  });
+
+  /** Streams some of its answer, then the connection dies. */
+  const dying = (chunks: Record<string, unknown>[]): Candidate => ({
+    provider: "mock",
+    modelId: `dying${modelSeq++}`,
+    model: new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: new ReadableStream({
+          start(c) {
+            for (const chunk of [{ type: "stream-start", warnings: [] }, ...chunks]) c.enqueue(chunk as never);
+            c.enqueue({ type: "error", error: new Error("socket closed") } as never);
+            c.close();
+          },
+        }),
+      }),
+    }),
+  });
+
+  it("never shows half a reply when the connection drops", async () => {
+    const { user } = await makeUser(db);
+    const reply = await chat(user).send("order a masala dosa", [dying([{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: "Kung" }])]);
+    expect(reply.text).not.toContain("Kung");
+    expect(reply.text).not.toContain("lost my connection");
+    expect(reply.confirm?.stage).toBe(1);
+  });
+
+  it("shows the bill if the connection drops after the cart changed", async () => {
+    const { user } = await makeUser(db);
+    const add = scripted([{ tool: "add_to_cart", args: { dish_id: "D0001" } }]);
+    let calls = 0;
+    const model = new MockLanguageModelV4({
+      doStream: async (options) => {
+        if (calls++) throw new APICallError({ message: "quota", url: "x", requestBodyValues: {}, statusCode: 429 });
+        return add.model.doStream(options);
+      },
+    });
+    const reply = await chat(user).send("order the mysore masala dosa", [{ provider: "mock", modelId: `cut${modelSeq++}`, model }]);
+    expect(reply.text).toContain("lost my connection");
+    expect(reply.confirm).toEqual({ stage: 1, total: 343 });
+    expect((await viewCart(db, user)).item_count).toBe(1);
   });
 
   it("answers in basic mode when every provider is down", async () => {

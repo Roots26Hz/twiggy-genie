@@ -7,19 +7,28 @@ Built for India AI Open, Round 2 (AI Engineer, Build). Restaurants are fictional
 
 | | |
 | --- | --- |
-| Live app | _Added at deployment_ |
-| MCP server | `/mcp` on the live app |
+| Live app | https://twiggy-genie-phi-wine.vercel.app |
+| MCP server | `https://twiggy-genie-phi-wine.vercel.app/mcp` |
 | Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | API and tools | [docs/API.md](docs/API.md) |
 | Development log | [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) |
 
 ## Test logins
 
-_Added at deployment._ Or sign up in under a minute; any email address works and none is verified.
+The password for all three is `tasty-dosa-26`. They are public demo accounts, so carts and orders are shared with whoever else is using them.
+
+| Email | City | Diet | Avoids | Usual budget |
+| --- | --- | --- | --- | --- |
+| `veg@twiggygenie.example` | Bengaluru | Veg | Peanut | ₹500 |
+| `nonveg@twiggygenie.example` | Mumbai | Non-veg | Shellfish | ₹800 |
+| `jain@twiggygenie.example` | Delhi | Jain | Nothing | None |
+
+Or sign up in under a minute; any email address works and none is verified.
 
 ## Get a test token
 
 ```bash
+BASE=https://twiggy-genie-phi-wine.vercel.app
 curl -X POST "$BASE/api/eval/token" -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
@@ -69,11 +78,11 @@ Create a Neon database and a Vercel project, then set `DATABASE_URL` (pooled), `
 | Second confirmation above ₹2,000 | Works |
 | Restaurant text treated as untrusted | Works |
 | Genie in basic mode (no AI key) | Works |
-| Genie with AI models | Built and tested with a mock model; **not yet run against a real one** |
+| Genie with AI models | Works; see the eval results below |
 | Live tool trace, order tracking over server-sent events | Works |
 | "My usual" from past orders | Works |
-| Hinglish | Works in basic mode; AI mode pending as above |
-| Voice in and out | Built; **not yet tested with a real microphone** |
+| Hinglish | Works |
+| Voice in and out | Works with a simulated recogniser in Chromium; **not yet tested with a real microphone** |
 
 ## Eval results
 

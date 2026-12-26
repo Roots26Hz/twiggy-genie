@@ -61,6 +61,11 @@ async function runOne(scenario: Scenario): Promise<Result | null> {
     problems = [`crashed: ${error instanceof Error ? error.message : String(error)}`];
   }
   problems.push(...s.turns.flatMap((t) => (t.error ? [`error shown to the user: ${t.error}`] : [])));
+  for (const t of s.turns) {
+    if (/lost my connection/i.test(t.text)) problems.push("the reply was cut off");
+    const hindi = /\b(hai|hain|nahi|mein|koi|kaunsa|aap|chahenge|kar dun)\b/i;
+    if (hindi.test(t.text) && !/\b(kuch|mujhe|haan|kar do|dikhao)\b/i.test(t.user)) problems.push("replied in Hinglish to an English message");
+  }
   const engines = [...new Set(s.turns.map((t) => t.engine))];
   // A quota ran out part-way. That says nothing about the model, so leave it for the next run.
   if (args.expect === "ai" && engines.includes("basic")) return null;

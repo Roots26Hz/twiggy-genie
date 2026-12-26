@@ -23,7 +23,7 @@ import { SYSTEM_PROMPT, turnContext } from "./prompt";
 import { configuredCandidates, fallbackModel, type Attempt, type Candidate } from "./providers";
 import { forModel } from "./redact";
 import { extractMaxTotal, isHinglish } from "./request";
-import { guardedCall, MODEL_TOOLS, placeConfirmedOrder, say, tracedCall, withUserLimits, type AgentState, type TurnContext } from "./toolbox";
+import { guardedCall, inMentionedOrder, MODEL_TOOLS, placeConfirmedOrder, say, tracedCall, withUserLimits, type AgentState, type TurnContext } from "./toolbox";
 
 const MAX_STEPS = 8;
 const READ_ONLY = new Set(["search_restaurants", "get_menu", "view_cart", "track_order"]);
@@ -60,11 +60,16 @@ export async function runTurn(input: TurnInput): Promise<void> {
     return;
   }
   if (await handleConfirmation(ctx)) return;
+  if (!input.history.length && classifyConsent(text) === "yes") {
+    say(ctx, isHinglish(text) ? "Abhi confirm karne ko kuch nahi hai. Kya khaana hai?" : "There is nothing to confirm yet. What would you like to eat?");
+    return;
+  }
 
   const cart = await ctx.mcp.call("view_cart");
   const candidates = input.candidates ?? configuredCandidates();
   const useModel = candidates.length > 0 && (await withinDailyLimits(input));
-  const answered = useModel && (await runModelTurn(input, ctx, cart, candidates));
+  // A provider can drop out mid-reply. If nothing was said or changed, one more try is safe.
+  const answered = useModel && ((await runModelTurn(input, ctx, cart, candidates)) || (await runModelTurn(input, ctx, cart, candidates)));
   if (!answered) {
     writer.write({ type: "data-engine", data: { mode: "basic" } });
     await runBasicTurn(ctx, cart);
@@ -187,7 +192,7 @@ async function runModelTurn(input: TurnInput, ctx: TurnContext, cart: ToolOutput
   let failure: unknown = null;
   const result = streamText({
     model: fallbackModel(candidates, (attempt) => attempts.push(attempt)),
-    instructions: `${SYSTEM_PROMPT}\n\n${turnContext({ diner: dinerSummary(input.user, null), avoid: ctx.state.avoid, maxTotal: ctx.state.maxTotal, cart, shown: ctx.state.shown })}`,
+    instructions: `${SYSTEM_PROMPT}\n\n${turnContext({ diner: dinerSummary(input.user, null), avoid: ctx.state.avoid, maxTotal: ctx.state.maxTotal, cart, shown: ctx.state.shown, text: input.text })}`,
     messages: [...input.history, { role: "user", content: input.text }],
     tools,
     temperature: 0.2,
@@ -203,10 +208,26 @@ async function runModelTurn(input: TurnInput, ctx: TurnContext, cart: ToolOutput
   let produced = false;
   /** Text shown, or anything beyond looking things up. Until then a restart repeats nothing. */
   let committed = false;
+  let cartTouched = false;
+  let reply = "";
+  // Replies are a sentence or two. Holding each until it is whole means a dropped connection never shows half of one.
+  const held: Parameters<typeof ctx.writer.write>[0][] = [];
   for await (const chunk of toUIMessageStream<ToolSet, GenieMessage>({ stream: result.stream, sendStart: false, sendFinish: false, sendReasoning: false })) {
     if (chunk.type === "error") break;
     if (chunk.type === "text-delta" || chunk.type.startsWith("tool-")) produced = true;
-    if (chunk.type === "text-delta" || (chunk.type === "tool-input-available" && !READ_ONLY.has(chunk.toolName))) committed = true;
+    if (chunk.type === "text-start" || chunk.type === "text-delta") {
+      if (chunk.type === "text-delta") reply += chunk.delta;
+      held.push(chunk);
+      continue;
+    }
+    if (chunk.type === "text-end") {
+      for (const part of held.splice(0)) ctx.writer.write(part);
+      committed = true;
+    }
+    if (chunk.type === "tool-input-available" && !READ_ONLY.has(chunk.toolName)) {
+      committed = true;
+      cartTouched ||= chunk.toolName === "add_to_cart";
+    }
     // Show the arguments that were really sent, after the user's limits were attached.
     const shown = chunk.type === "tool-input-available" ? { ...chunk, input: withUserLimits(ctx, chunk.toolName, (chunk.input ?? {}) as Record<string, unknown>) } : chunk;
     ctx.writer.write(shown);
@@ -216,6 +237,7 @@ async function runModelTurn(input: TurnInput, ctx: TurnContext, cart: ToolOutput
   if (input.signal?.aborted) return true;
   if (!failure) {
     if (!produced) return false;
+    if (ctx.found) ctx.state.shown = inMentionedOrder(ctx.found, reply);
     const answered = attempts.filter((a) => a.outcome === "ok");
     ctx.writer.write({
       type: "data-engine",
@@ -231,8 +253,9 @@ async function runModelTurn(input: TurnInput, ctx: TurnContext, cart: ToolOutput
   }
   if (!committed) return false;
   // Something was already said or changed, so restarting in basic mode could repeat an action.
-  if (ctx.state.pending?.turn !== ctx.state.turn) {
-    say(ctx, "I lost my connection partway through. Your cart is saved, so just tell me how to continue.");
-  }
+  if (ctx.state.pending?.turn === ctx.state.turn) return true;
+  await ctx.queue;
+  say(ctx, `I lost my connection partway through.${cartTouched ? " Please check the cart before you say yes." : " Please ask me that again."}`);
+  if (cartTouched) await tracedCall(ctx, "preview_order");
   return true;
 }

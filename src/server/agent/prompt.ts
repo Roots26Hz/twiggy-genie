@@ -1,4 +1,5 @@
 import { cartLine } from "./redact";
+import { isHinglish } from "./request";
 import type { ToolOutput } from "./mcp-client";
 import type { ShownDish } from "./toolbox";
 
@@ -24,7 +25,8 @@ Always
 - Refused actions are final. Do not retry them or suggest ways around them.
 
 Style
-- Reply in the user's language: English, Hindi or Hinglish.
+- Reply only in the language named below.
+- Name options in the order the tool returned them.
 - One to three short sentences of plain text. No markdown and no lists: the app already shows dishes, prices and the cart as cards.
 - Never show ids.`;
 
@@ -34,6 +36,7 @@ export function turnContext(input: {
   maxTotal: number | null;
   cart: ToolOutput;
   shown: ShownDish[];
+  text: string;
 }): string {
   const { diner } = input;
   const avoiding = [...new Set([...diner.avoiding, ...input.avoid])];
@@ -42,8 +45,9 @@ export function turnContext(input: {
     "Right now",
     `- User: ${diner.diet} diet, avoids ${avoiding.join(", ") || "nothing"}, in ${diner.city}, usual budget ${diner.budget ? `₹${diner.budget}` : "not set"}.`,
     input.maxTotal !== null ? `- Limit for this order: ₹${input.maxTotal} in total.` : "",
+    `- Reply in ${/[\u0900-\u097F]/.test(input.text) ? "Hindi" : isHinglish(input.text) ? "Hinglish" : "English"}.`,
     `- Local time: ${hour}:00.`,
     `- ${cartLine(input.cart)}`,
-    input.shown.length ? `- Last shown: ${input.shown.map((d, i) => `${i + 1}. ${d.name} (${d.dish_id}, ₹${d.price}, ${d.restaurant})`).join("; ")}.` : "",
+    input.shown.length ? `- Last shown, in order ("the first one" is number 1): ${input.shown.map((d, i) => `${i + 1}. ${d.name} (${d.dish_id}, ₹${d.price}, ${d.restaurant})`).join("; ")}.` : "",
   ].filter(Boolean).join("\n");
 }

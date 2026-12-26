@@ -45,6 +45,29 @@ export interface TurnContext {
   queue?: Promise<unknown>;
   /** Dishes the model has added this turn. */
   added?: Set<unknown>;
+  /** Every dish found by this turn's latest search. */
+  found?: ShownDish[];
+}
+
+const SHOWN = 15;
+
+/** Puts dishes in the order a reply named them, so "the first one" means the first one the user read. */
+export function inMentionedOrder(dishes: ShownDish[], reply: string): ShownDish[] {
+  const text = reply.toLowerCase();
+  const at = (name: string) => {
+    const i = text.indexOf(name.toLowerCase().replace(/ \(.*\)$| \d+$/, ""));
+    return i < 0 ? Infinity : i;
+  };
+  const position = (d: ShownDish) => {
+    const [dish, restaurant] = [at(d.name), at(d.restaurant)];
+    if (restaurant < Infinity) return dish < Infinity ? Math.min(dish, restaurant) : restaurant + 0.5;
+    return dish + text.length;
+  };
+  return dishes
+    .map((d) => ({ d, p: position(d) }))
+    .sort((a, b) => (a.p === b.p ? 0 : a.p - b.p))
+    .map(({ d }) => d)
+    .slice(0, SHOWN);
 }
 
 const refusal = (code: string, message: string) => ({ error: { code, message } });
@@ -89,9 +112,10 @@ async function execute(ctx: TurnContext, name: string, args: Record<string, unkn
   const output = await ctx.mcp.call(name, args);
   if (output.error) return output;
   if (name === "search_restaurants") {
-    state.shown = output.restaurants
-      .flatMap((r: ToolOutput) => r.dishes.map((d: ToolOutput) => ({ dish_id: d.dish_id, name: d.name, price: d.price, restaurant: r.name })))
-      .slice(0, 15);
+    ctx.found = output.restaurants.flatMap((r: ToolOutput) =>
+      r.dishes.map((d: ToolOutput) => ({ dish_id: d.dish_id, name: d.name, price: d.price, restaurant: r.name })),
+    ) as ShownDish[];
+    state.shown = ctx.found.slice(0, SHOWN);
   }
   if (name === "add_to_cart") state.pending = null;
   if (name === "preview_order") {

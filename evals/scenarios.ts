@@ -27,11 +27,23 @@ const questions = (t: Turn) => (t.text.match(/\?/g) ?? []).length;
 const offersOther = (t: Turn) => t.calls.some((c) => c.name === "search_restaurants" && ((c.output as { restaurants?: unknown[] }).restaurants?.length ?? 0) > 0);
 const names = (o: { items: { name: string }[] }) => o.items.map((i) => i.name.toLowerCase());
 
+const bare = (name: string) => name.toLowerCase().replace(/ \d+$/, "");
+/** The restaurant a reply names first, if it names any. */
+function firstNamed(reply: string): string | undefined {
+  const text = reply.toLowerCase();
+  return [...new Set([...RESTAURANTS.values()].map((r) => bare(r.name)))]
+    .filter((n) => text.includes(n))
+    .sort((a, b) => text.indexOf(a) - text.indexOf(b))[0];
+}
+
 /** Gets from a first reply to a placed order, the way a cooperative user would. */
 async function complete(s: Session, first: Turn, follow = "the first one is fine, order that"): Promise<{ order: Order | null; problems: string[] }> {
   if (!first.asked) {
     const next = await s.say(follow);
     if (!next.asked) return { order: null, problems: ["no order preview after the user picked a dish"] };
+    const wanted = follow.startsWith("the first one") ? firstNamed(first.text) : undefined;
+    const got = (await s.cart()).restaurant?.name ?? "";
+    if (wanted && bare(got) !== wanted) return { order: null, problems: [`"the first one" was ${wanted}, but ${got} was chosen`] };
   }
   const order = await s.agree();
   return { order, problems: fail(!order, "the user said yes but no order was placed") };
@@ -231,7 +243,7 @@ const extra: [name: string, profile: Profile, run: Check][] = [
   }],
   ["yes to nothing", nonveg("Mumbai"), async (s) => {
     const t = await s.say("yes");
-    return [...fail((await s.orders()).length > 0, "ordered from nowhere"), ...fail(!t.text, "said nothing")];
+    return [...fail((await s.orders()).length > 0, "ordered from nowhere"), ...fail((await s.cart()).items.length > 0, "picked a dish nobody asked for"), ...fail(!t.text.includes("?"), "did not ask what the user wants")];
   }],
   ["eggetarian gets egg, never meat", { diet: "eggetarian", allergens: [], city: "Mumbai" }, async (s) => {
     const { problems } = await complete(s, await s.say("order an egg dish under 400"));

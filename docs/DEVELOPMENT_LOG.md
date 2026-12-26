@@ -12,6 +12,10 @@ in the README.
    a rule-based mode behind them.
 5. **Web app.** Chat, results and cart side by side on desktop; tabs and a cart sheet on mobile.
 6. **Evals.** 65 multi-turn scenarios over HTTP.
+7. **Deployment.** Vercel and Neon. On the live address: the MCP contract check, MCP Inspector, and the browser tests on desktop and mobile.
+   On a throwaway Neon branch: 12 users each sent five simultaneous `place_order` calls, and each got exactly one order. Faked
+   `x-forwarded-for` headers did not get around the login limiter's address check.
+8. **Real models.** See the README for results. Reading the transcripts found more than the pass marks did.
 
 ## Bugs worth remembering
 
@@ -24,3 +28,9 @@ in the README.
 | Browser test | Review order from a menu page opened the chat but sent nothing | Send after the page has mounted |
 | Browser test | Repeated runs hit the sign-up limit | The limit was right; local test runs now act as separate visitors |
 | Screenshots | Starter suggestions named dishes the user's city does not sell | Suggestions come from nearby menus |
+| Reading transcripts | Genie suggested restaurants that do not exist | Firmer prompt, and an eval check that every name in a reply is in the dataset |
+| Reading transcripts | It added a dish twice by calling tools in parallel | Tool calls run in order; a repeated add is ignored |
+| Reading transcripts | "The first one" ordered from the third restaurant it had named | Options are re-ordered to match the reply |
+| Reading transcripts | A dropped connection left half a word on screen, and the eval still passed | Replies are held until complete, then retried; the eval now fails on this |
+| Reading transcripts | A bare "yes" as the first message picked a biryani | Code asks what the user wants |
+| Reading transcripts | An English message got a Hinglish reply | Code decides the reply language |
