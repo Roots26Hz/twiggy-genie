@@ -1,0 +1,108 @@
+import type { LanguageModelV4, LanguageModelV4CallOptions, LanguageModelV4StreamResult } from "@ai-sdk/provider";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGroq } from "@ai-sdk/groq";
+import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import { APICallError } from "ai";
+
+export interface Candidate {
+  provider: string;
+  modelId: string;
+  model: LanguageModelV4;
+}
+
+export interface Attempt {
+  provider: string;
+  model: string;
+  outcome: "ok" | "rate_limited" | "error";
+  latencyMs: number;
+}
+
+/** Free-tier models in the order they are tried. Providers without a key are left out. */
+export function configuredCandidates(env = process.env): Candidate[] {
+  const list: Candidate[] = [];
+  const add = (provider: string, models: string, build: (id: string) => unknown) => {
+    for (const modelId of models.split(",").map((m) => m.trim()).filter(Boolean)) {
+      list.push({ provider, modelId, model: build(modelId) as LanguageModelV4 });
+    }
+  };
+  if (env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    const google = createGoogleGenerativeAI({ apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY });
+    add("gemini", env.GEMINI_MODEL || "gemini-3.5-flash-lite,gemini-3.1-flash-lite-preview", (id) => google(id));
+  }
+  if (env.GROQ_API_KEY) {
+    const groq = createGroq({ apiKey: env.GROQ_API_KEY });
+    add("groq", env.GROQ_MODEL || "openai/gpt-oss-120b,openai/gpt-oss-20b", (id) => groq(id));
+  }
+  if (env.OPENROUTER_API_KEY) {
+    const openrouter = createOpenRouter({ apiKey: env.OPENROUTER_API_KEY });
+    add("openrouter", env.OPENROUTER_MODEL || "openrouter/free", (id) => openrouter(id));
+  }
+  return list;
+}
+
+export class AllProvidersFailedError extends Error {
+  constructor(readonly attempts: Attempt[]) {
+    super(`No AI provider answered: ${attempts.map((a) => `${a.model} ${a.outcome}`).join(", ") || "none configured"}`);
+    this.name = "AllProvidersFailedError";
+  }
+}
+
+const FIRST_BYTE_TIMEOUT_MS = 20_000;
+/** Per process. Skips a provider that just said its quota is used up. */
+const coolingUntil = new Map<string, number>();
+
+function cooldownMs(error: unknown): number {
+  if (!APICallError.isInstance(error)) return 5_000;
+  if (error.statusCode === 429) {
+    const retryAfter = Number(error.responseHeaders?.["retry-after"]);
+    const daily = /per day|daily|PerDay|RPD|TPD/i.test(`${error.message} ${error.responseBody ?? ""}`);
+    return Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : daily ? 15 * 60_000 : 20_000;
+  }
+  // A bad key or a retired model will not fix itself in seconds.
+  return error.statusCode && error.statusCode < 500 && error.statusCode !== 408 ? 10 * 60_000 : 5_000;
+}
+
+/**
+ * One model that tries each candidate until one starts answering. A provider that
+ * fails after it has begun streaming is not retried, so no text is ever repeated.
+ */
+export function fallbackModel(candidates: Candidate[], onAttempt: (a: Attempt) => void): LanguageModelV4 {
+  const doStream = async (options: LanguageModelV4CallOptions): Promise<LanguageModelV4StreamResult> => {
+    const attempts: Attempt[] = [];
+    for (const { provider, modelId, model } of candidates) {
+      const key = `${provider}:${modelId}`;
+      if ((coolingUntil.get(key) ?? 0) > Date.now()) continue;
+      const started = Date.now();
+      const record = (outcome: Attempt["outcome"]) => {
+        const attempt = { provider, model: modelId, outcome, latencyMs: Date.now() - started };
+        attempts.push(attempt);
+        onAttempt(attempt);
+      };
+      const timeout = new AbortController();
+      const timer = setTimeout(() => timeout.abort(new Error("Provider timed out")), FIRST_BYTE_TIMEOUT_MS);
+      try {
+        const signal = options.abortSignal ? AbortSignal.any([options.abortSignal, timeout.signal]) : timeout.signal;
+        const result = await model.doStream({ ...options, abortSignal: signal });
+        record("ok");
+        return result;
+      } catch (error) {
+        if (options.abortSignal?.aborted) throw error;
+        const limited = APICallError.isInstance(error) && error.statusCode === 429;
+        record(limited ? "rate_limited" : "error");
+        coolingUntil.set(key, Date.now() + cooldownMs(error));
+        console.warn(`[genie] ${key} unavailable: ${error instanceof Error ? error.message.slice(0, 200) : "unknown"}`);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw new AllProvidersFailedError(attempts);
+  };
+  return {
+    specificationVersion: "v4",
+    provider: "twiggy",
+    modelId: "genie-fallback",
+    supportedUrls: {},
+    doStream,
+    doGenerate: () => Promise.reject(new Error("Genie only streams")),
+  };
+}
