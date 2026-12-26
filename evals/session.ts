@@ -59,7 +59,7 @@ const KNOWN_NAMES = [...DISHES.values(), ...RESTAURANTS.values()]
 function inventedNames(reply: string, said: string): string[] {
   const names = reply.match(/\b[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)+/g) ?? [];
   // "No Chinese dishes": the first word may only be the start of a sentence.
-  const known = (n: string) => KNOWN_NAMES.includes(n.toLowerCase()) || KNOWN_NAMES.includes(n.toLowerCase().replace(/^(no|the|a|your|our|both|all|some|this|that|here|only|any|other|try|which|would|sorry|unfortunately)\s+/, ""));
+  const known = (n: string) => KNOWN_NAMES.includes(n.toLowerCase()) || KNOWN_NAMES.includes(n.toLowerCase().replace(/^(no|the|a|your|our|both|all|some|this|that|here|only|any|other|try|which|would|sorry|unfortunately|swapped|added|removed)\s+/, ""));
   return names.filter((n) => !known(n) && !said.toLowerCase().includes(n.toLowerCase()) && !/^(Twiggy|South Indian|North Indian|Street Food)/.test(n));
 }
 

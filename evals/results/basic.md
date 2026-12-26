@@ -10,8 +10,8 @@ Run on 2026-12-26 against a local server. 65 of 65 scenarios completed.
 | Of those, intents it cannot fulfil literally | 6 of 6 (100%) |
 | Extra scenarios | 25 of 25 (100%) |
 | Scenarios that broke a hard rule | 0 |
-| Average tool calls per scenario | 3.0 |
-| Average time per turn | 0.2 s |
+| Average tool calls per scenario | 2.9 |
+| Average time per turn | 0.1 s |
 | Average tokens per scenario | 0 in, 0 out |
 | Actual cost | ₹0 (free tiers) |
 | Same work at paid list prices | no paid model used |
@@ -101,5 +101,5 @@ None.
 | extra-21 | order, then ask where it is | pass | 5 |
 | extra-22 | butter chicken on a Jain diet | pass | 2 |
 | extra-23 | no means no | pass | 3 |
-| extra-24 | yes to nothing | pass | 2 |
+| extra-24 | yes to nothing | pass | 0 |
 | extra-25 | eggetarian gets egg, never meat | pass | 4 |
