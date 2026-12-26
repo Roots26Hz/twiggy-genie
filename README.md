@@ -1,3 +1,127 @@
 # Twiggy Genie
 
-Order food from any AI assistant, over MCP. Work in progress; full documentation lands before release.
+Tell Genie what you're craving. It finds a dish that fits your diet, allergies and budget, shows you the bill, and orders
+only after you say yes. The same tools are open to any AI assistant over MCP.
+
+Built for India AI Open, Round 2 (AI Engineer, Build). Restaurants are fictional and no food is delivered.
+
+| | |
+| --- | --- |
+| Live app | _Added at deployment_ |
+| MCP server | `/mcp` on the live app |
+| Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| API and tools | [docs/API.md](docs/API.md) |
+| Development log | [docs/DEVELOPMENT_LOG.md](docs/DEVELOPMENT_LOG.md) |
+
+## Test logins
+
+_Added at deployment._ Or sign up in under a minute; any email address works and none is verified.
+
+## Get a test token
+
+```bash
+curl -X POST "$BASE/api/eval/token" -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Use the returned `token` as `Authorization: Bearer <token>` on `/mcp`. To connect Cursor, Claude Code or MCP Inspector, see
+[docs/API.md](docs/API.md#connect-an-assistant).
+
+## Run it locally
+
+Needs Node 22 or later. No database server or API key is required: without `DATABASE_URL` the app uses an in-process Postgres stored
+in `.data/`, and without an AI key Genie runs in basic mode.
+
+```bash
+npm install
+cp .env.example .env.local
+npm run db:setup      # create tables and load the dataset
+npm run dev           # http://localhost:3000
+```
+
+For the full agent, add at least one free key to `.env.local`: Google AI Studio, Groq or OpenRouter.
+[.env.example](.env.example) explains every variable.
+
+### Checks
+
+```bash
+npm test                                   # rules, orders, MCP, agent (in-process Postgres)
+npm run test:e2e                           # sign up, order and track, on desktop and mobile
+npm run mcp:check -- http://localhost:3000 # MCP contract; also works on a live address
+npm run eval -- --url http://localhost:3000 --label ai
+npm run lint && npm run typecheck && npm run build
+```
+
+### Deploy
+
+Create a Neon database and a Vercel project, then set `DATABASE_URL` (pooled), `APP_URL` and the AI keys in Vercel. Run
+`npm run db:setup` once with that `DATABASE_URL`, then `npx vercel --prod`.
+
+## Feature status
+
+| Feature | Status |
+| --- | --- |
+| Sign up, log in, food profile, assistant tokens | Works |
+| Search, menus, cart, preview, orders, cancel, status simulator | Works |
+| MCP server with the eight required tools | Works |
+| `POST /api/eval/token` | Works |
+| Diet, allergen, budget, closed-restaurant and confirmation rules in code | Works |
+| Second confirmation above ₹2,000 | Works |
+| Restaurant text treated as untrusted | Works |
+| Genie in basic mode (no AI key) | Works |
+| Genie with AI models | Built and tested with a mock model; **not yet run against a real one** |
+| Live tool trace, order tracking over server-sent events | Works |
+| "My usual" from past orders | Works |
+| Hinglish | Works in basic mode; AI mode pending as above |
+| Voice in and out | Built; **not yet tested with a real microphone** |
+
+## Eval results
+
+65 scenarios: all 40 supplied intents and 25 of my own (allergen traps, budget traps, injected text, changes of mind, Hinglish).
+Each drives the real chat endpoint over several turns. After every turn the harness compares the cart, orders and search results with the raw
+dataset, not with the app's own safety code.
+
+| Run | Passed | Broke a hard rule | Tool calls per scenario | Time per turn |
+| --- | --- | --- | --- | --- |
+| Basic mode (rules, no AI) | 65 of 65 | 0 | 3.0 | 0.2 s |
+| AI mode | _pending_ | | | |
+
+Read the first row with care. Basic mode passed 60 of 65 at first and was then fixed against these same scenarios, so 65 of 65 shows that
+known cases work, not that new phrasings will. Full report: [evals/results/basic.md](evals/results/basic.md).
+
+Six supplied intents cannot be met literally by the dataset. Pune has no paneer biryani (5), Delhi and Pune have no
+chicken biryani (15, 29), Mumbai and Hyderabad have no dessert (20, 34), and there is no Spice House 7 (6). There, a pass
+means Genie says so, offers something else and adds nothing by itself.
+
+**One failure and what changed.** "Chicken biryani for two" in Delhi put two chicken kathi rolls in the cart. They came from a
+restaurant called Biryani Express, and search counted restaurant names as food words. Food words in a restaurant's name now count only
+when the user gives the whole name. The bug was in shared search, so the fix covers outside assistants too.
+
+## Known limits
+
+- Assistants must support bearer tokens. Those that only offer OAuth sign-in cannot connect.
+- The free AI tiers have small daily limits. When they run out, Genie switches to basic mode and says so.
+- Order progress is simulated: about five minutes from placed to delivered.
+- Speech recognition depends on the browser and works best in Chrome. The button is hidden where it is unsupported.
+- Email addresses are not verified and there is no password reset.
+- Total means item prices only. The dataset has no delivery fees or taxes.
+
+## AI usage log
+
+This project was built with heavy AI assistance, directed by Rutav Desai.
+
+| Tool | Used for |
+| --- | --- |
+| Claude Code (Claude Opus 5.6) | Planning, writing nearly all code, tests, evals and documentation, and reviewing screenshots |
+| Hallmark (skill) | Visual direction (the Solstice theme, adapted) and a style lint |
+| Unslop (skill) | Checklist for copy, spacing and restraint |
+| 21st.dev | Tool trace adapted from Kokonut UI "AI Tool Calls" (MIT); order timeline informed by "Order Tracking"; its `check` tool on two files |
+| Hairline | The interactive empty basket, from `@lucasmarkes/hairline` (MIT) |
+| Astryx | Its CLI was looked at; no component was used, because the app already had its own Tailwind styles |
+| Gemini, Groq, OpenRouter | The models Genie calls when the app runs |
+
+I chose the hosting, the free-tier limit and the bonus features, and supplied the brief and dataset.
+
+## Credits
+
+Dish photos are from Wikimedia Commons, with authors and licences at `/credits`. The dataset was supplied by India AI Open.

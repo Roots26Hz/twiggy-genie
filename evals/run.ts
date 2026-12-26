@@ -43,7 +43,7 @@ interface Result {
 }
 
 /** Paid list prices in USD per million tokens, for the "what would this cost" estimate. */
-const PRICES = JSON.parse(readFileSync(new URL("./prices.json", import.meta.url), "utf8")) as { usd_inr: number; models: Record<string, [input: number, output: number]> };
+const PRICES = JSON.parse(readFileSync(new URL("./prices.json", import.meta.url), "utf8")) as { models: Record<string, [input: number, output: number]> };
 
 const cacheFile = `evals/.cache/${args.label}.json`;
 mkdirSync("evals/.cache", { recursive: true });
@@ -107,10 +107,12 @@ const done = SCENARIOS.flatMap((s) => results[s.id] ?? []);
 const rate = (rows: Result[]) => (rows.length ? `${rows.filter((r) => r.passed).length} of ${rows.length} (${Math.round((100 * rows.filter((r) => r.passed).length) / rows.length)}%)` : "none run");
 const average = (pick: (r: Result) => number) => (done.length ? done.reduce((n, r) => n + pick(r), 0) / done.length : 0);
 const isIntent = (r: Result) => r.id.startsWith("intent");
-const cost = average((r) => {
-  const [input, output] = PRICES.models[r.models[0] ?? ""] ?? [0, 0];
-  return ((r.input_tokens * input + r.output_tokens * output) / 1e6) * PRICES.usd_inr;
-});
+const priced = done.filter((r) => r.models.length && r.models.every((m) => PRICES.models[m]));
+// A scenario can mix models after a fallback. Pricing it all at the dearest one keeps this an upper bound.
+const cost = priced.reduce((n, r) => {
+  const dearest = (i: 0 | 1) => Math.max(...r.models.map((m) => PRICES.models[m]![i]));
+  return n + (r.input_tokens * dearest(0) + r.output_tokens * dearest(1)) / 1e6;
+}, 0) / Math.max(1, priced.length);
 const broken = done.filter((r) => r.violations.length);
 const failed = done.filter((r) => !r.passed);
 
@@ -130,7 +132,7 @@ Run on ${new Date().toISOString().slice(0, 10)} against ${args.url.includes("loc
 | Average time per turn | ${(average((r) => r.ms_per_turn) / 1000).toFixed(1)} s |
 | Average tokens per scenario | ${Math.round(average((r) => r.input_tokens)).toLocaleString("en-IN")} in, ${Math.round(average((r) => r.output_tokens)).toLocaleString("en-IN")} out |
 | Actual cost | ₹0 (free tiers) |
-| Same work at paid list prices | about ₹${cost.toFixed(3)} per scenario |
+| Same work at paid list prices | ${priced.length ? `at most $${cost.toFixed(4)} per scenario (${priced.length} priced)` : "no paid model used"} |
 | Models that answered | ${[...new Set(done.flatMap((r) => r.models))].join(", ") || "none, rules only"} |
 
 Hard rules are checked after every turn against the raw dataset: no blocked allergen or diet in a

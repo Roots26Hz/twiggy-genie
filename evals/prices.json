@@ -1,1 +1,9 @@
-{ "usd_inr": 0, "models": {} }
+{
+  "note": "USD per million tokens, [input, output], from the providers' model pages on 2026-12-26. Groq's cached pages disagree, so the higher figures are used.",
+  "models": {
+    "gemini-3.5-flash-lite": [0.3, 2.5],
+    "gemini-3.1-flash-lite": [0.25, 1.5],
+    "openai/gpt-oss-120b": [0.33, 0.71],
+    "openai/gpt-oss-20b": [0.17, 0.36]
+  }
+}

@@ -27,7 +27,7 @@ export function configuredCandidates(env = process.env): Candidate[] {
   };
   if (env.GOOGLE_GENERATIVE_AI_API_KEY) {
     const google = createGoogleGenerativeAI({ apiKey: env.GOOGLE_GENERATIVE_AI_API_KEY });
-    add("gemini", env.GEMINI_MODEL || "gemini-3.5-flash-lite,gemini-3.1-flash-lite-preview", (id) => google(id));
+    add("gemini", env.GEMINI_MODEL || "gemini-3.5-flash-lite,gemini-3.1-flash-lite", (id) => google(id));
   }
   if (env.GROQ_API_KEY) {
     const groq = createGroq({ apiKey: env.GROQ_API_KEY });
