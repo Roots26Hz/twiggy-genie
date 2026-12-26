@@ -34,3 +34,6 @@ in the README.
 | Reading transcripts | A dropped connection left half a word on screen, and the eval still passed | Replies are held until complete, then retried; the eval now fails on this |
 | Reading transcripts | A bare "yes" as the first message picked a biryani | Code asks what the user wants |
 | Reading transcripts | An English message got a Hinglish reply | Code decides the reply language |
+| Eval | A swap removed the wrong id, ignored the error and showed a bill for both dishes | No bill is shown until a failed cart change is corrected |
+| Eval | A non-veg diner was told a veg menu did not suit them | The prompt says "eats everything, veg and non-veg" |
+| Eval | A model stalled mid-reply and the chat hung | A stream silent for 10 seconds counts as a dropped connection |

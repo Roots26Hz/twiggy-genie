@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { GenieMessage } from "../src/lib/genie";
 import { openMcpSession } from "../src/server/agent/mcp-client";
-import type { Candidate } from "../src/server/agent/providers";
+import { endIfStalled, type Candidate } from "../src/server/agent/providers";
 import { inMentionedOrder, initialState, type AgentState } from "../src/server/agent/toolbox";
 import { plainText, runTurn } from "../src/server/agent/turn";
 import type { Db } from "../src/server/db/client";
@@ -249,6 +249,15 @@ describe("provider fallback", () => {
     expect(reply.text).not.toContain("Kung");
     expect(reply.text).not.toContain("lost my connection");
     expect(reply.confirm?.stage).toBe(1);
+  });
+
+  it("treats a stream that goes quiet as a dropped connection", async () => {
+    let stalled = 0;
+    const silent = new ReadableStream<{ type: string }>({ start: (c) => c.enqueue({ type: "text-start" }) });
+    const seen: string[] = [];
+    for await (const chunk of endIfStalled(silent, () => (stalled += 1), 20)) seen.push(chunk.type);
+    expect(seen).toEqual(["text-start", "error"]);
+    expect(stalled).toBe(1);
   });
 
   it("shows the bill if the connection drops after the cart changed", async () => {

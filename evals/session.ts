@@ -109,6 +109,7 @@ export class Session {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.token}` },
       body: JSON.stringify({ text: user, ...(this.conversation ? { conversation_id: this.conversation } : {}) }),
+      signal: AbortSignal.timeout(90_000),
     });
     if (!response.ok) throw new Error(`chat: ${response.status} ${(await response.text()).slice(0, 200)}`);
     const inputs = new Map<string, ToolCall>();

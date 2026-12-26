@@ -48,6 +48,32 @@ export class AllProvidersFailedError extends Error {
 }
 
 const FIRST_BYTE_TIMEOUT_MS = 9_000;
+const STALL_TIMEOUT_MS = 10_000;
+
+/** Ends a stream that goes quiet, as if the connection had dropped, so the caller can recover. */
+export function endIfStalled<T extends { type: string }>(source: ReadableStream<T>, onStall: () => void, ms = STALL_TIMEOUT_MS): ReadableStream<T> {
+  const reader = source.getReader();
+  return new ReadableStream<T>({
+    async pull(controller) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const quiet = new Promise<"stalled">((resolve) => {
+        timer = setTimeout(() => resolve("stalled"), ms);
+      });
+      const next = reader.read();
+      next.catch(() => undefined);
+      const result = await Promise.race([next, quiet]).finally(() => clearTimeout(timer));
+      if (result === "stalled") {
+        onStall();
+        controller.enqueue({ type: "error", error: new Error("Provider stalled") } as unknown as T);
+        controller.close();
+        void reader.cancel().catch(() => undefined);
+      } else if (result.done) controller.close();
+      else controller.enqueue(result.value);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+}
+
 /** Per process. Skips a provider that just said its quota is used up. */
 const coolingUntil = new Map<string, number>();
 
@@ -86,7 +112,12 @@ export function fallbackModel(candidates: Candidate[], onAttempt: (a: Attempt) =
         const signal = options.abortSignal ? AbortSignal.any([options.abortSignal, timeout.signal]) : timeout.signal;
         const result = await model.doStream({ ...options, abortSignal: signal });
         record("ok");
-        return result;
+        const stream = endIfStalled(result.stream, () => {
+          console.warn(`[genie] ${key} stalled mid-reply`);
+          coolingUntil.set(key, Date.now() + 30_000);
+          timeout.abort(new Error("Provider stalled"));
+        });
+        return { ...result, stream };
       } catch (error) {
         if (options.abortSignal?.aborted) throw error;
         const limited = APICallError.isInstance(error) && error.statusCode === 429;

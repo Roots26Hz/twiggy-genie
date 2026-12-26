@@ -48,6 +48,8 @@ npm run db:setup      # create tables and load the dataset
 npm run dev           # http://localhost:3000
 ```
 
+If the local database does not start after a forced stop, delete `.data/` and run `npm run db:setup` again.
+
 For the full agent, add at least one free key to `.env.local`: Google AI Studio, Groq or OpenRouter.
 [.env.example](.env.example) explains every variable.
 
@@ -93,10 +95,21 @@ dataset, not with the app's own safety code.
 | Run | Passed | Broke a hard rule | Tool calls per scenario | Time per turn |
 | --- | --- | --- | --- | --- |
 | Basic mode (rules, no AI) | 65 of 65 | 0 | 3.0 | 0.2 s |
-| AI mode | _pending_ | | | |
+| AI mode (free Gemini, Groq and OpenRouter models) | 65 of 65 | 0 | 3.1 | 4.2 s |
 
-Read the first row with care. Basic mode passed 60 of 65 at first and was then fixed against these same scenarios, so 65 of 65 shows that
-known cases work, not that new phrasings will. Full report: [evals/results/basic.md](evals/results/basic.md).
+Read both rows with care. They come after fixes made against these same scenarios, so they show that known cases work, not that new
+phrasings will. Models also vary from run to run. Judged by the final checks, the history is:
+
+| Run | Passed | What it showed |
+| --- | --- | --- |
+| Basic mode, first | 60 of 65 | Restaurant names matched as food words |
+| AI mode, first | 60 of 65 | "The first one" ordered the third, half-finished replies, a biryani nobody asked for |
+| AI mode, second | 61 of 65 | A failed swap, a named restaurant skipped, markdown in replies |
+| AI mode, final | 65 of 65 | One scenario first hung on a stalled model. I added a timeout and re-ran that one |
+
+The first AI run scored 65 of 65 on the checks I had then. Reading the transcripts showed five of those passes were wrong, so the checks were
+tightened before the code was. AI cost was ₹0. The same work at paid list prices would be at most $0.0022 per scenario.
+Full reports: [AI mode](evals/results/ai.md), [basic mode](evals/results/basic.md).
 
 Six supplied intents cannot be met literally by the dataset. Pune has no paneer biryani (5), Delhi and Pune have no
 chicken biryani (15, 29), Mumbai and Hyderabad have no dessert (20, 34), and there is no Spice House 7 (6). There, a pass
@@ -110,6 +123,7 @@ when the user gives the whole name. The bug was in shared search, so the fix cov
 
 - Assistants must support bearer tokens. Those that only offer OAuth sign-in cannot connect.
 - The free AI tiers have small daily limits. When they run out, Genie switches to basic mode and says so.
+- Genie sometimes suggests a kind of dish ("vegetable fried rice") before checking that it is sold nearby. It cannot add one that is not.
 - Order progress is simulated: about five minutes from placed to delivered.
 - Speech recognition depends on the browser and works best in Chrome. The button is hidden where it is unsupported.
 - Email addresses are not verified and there is no password reset.

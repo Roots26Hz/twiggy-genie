@@ -82,6 +82,8 @@ code (`request.ts`, `safety.ts`) and attached to every tool call, so the model c
 | It adds the same dish twice in one turn | Ignores the second add |
 | The provider refuses the request | Tries the next model, and rests the one that refused |
 | The connection drops before anything was said or changed | Tries once more, then answers in basic mode |
+| The model goes silent for 10 seconds | Treats it as a dropped connection |
+| A cart change fails and it asks for the bill anyway | Refuses the bill once and tells it what is really in the cart |
 | It drops after the cart changed | Says so and shows the current bill, so the user can check it |
 | The user says "the first one" | Uses the order in which the reply named the options |
 
