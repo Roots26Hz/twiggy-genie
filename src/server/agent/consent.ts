@@ -5,7 +5,7 @@
 export type Consent = "yes" | "no" | "unclear" | "other";
 
 const PHRASES: [RegExp, string][] = [
-  [/\b(go ahead|place (it|(the |this |my )?order)|order (it|this|now)|book it|do it|send it|proceed)\b/g, " YES "],
+  [/\b(go ahead|place (it|(the |this |my )?order)|order (it|this|now)|book it|do it|please do(?! not| n?t\b)|send it|proceed)\b/g, " YES "],
   [/\b((order )?(kar|kr) ?(do|dijiye|dena|de)|mangwa ?(do|dijiye|lo)|bhej ?do|laga ?do)\b/g, " YES "],
   [/(?<= )(ऑर्डर )?(कर|मंगवा|मँगवा|भेज) (दो|दीजिए|दीजिये|दें)(?= )/g, " YES "],
   [/(?<= )(मत (करो|करना|कीजिए)|(रहने|जाने) (दो|दीजिए))(?= )/g, " NO "],

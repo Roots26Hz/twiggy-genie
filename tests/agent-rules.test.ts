@@ -4,9 +4,9 @@ import { redactUserText } from "../src/server/agent/redact";
 import { extractMaxTotal, parseRequest, parseSetQuantity } from "../src/server/agent/request";
 
 describe("consent", () => {
-  it.each(["yes", "Yes!", "yes please", "yeah go ahead", "Confirm", "place the order", "yep, order it", "haan", "haan kar do", "ji haan bilkul", "yes, that looks right", "हाँ", "हाँ कर दो", "हां जी, ऑर्डर कर दीजिए।"])(
+  it.each(["yes", "Yes!", "yes please", "yeah go ahead", "Confirm", "place the order", "yep, order it", "haan", "haan kar do", "ji haan bilkul", "yes, that looks right", "Yes, please do.", "हाँ", "हाँ कर दो", "हां जी, ऑर्डर कर दीजिए।"])(
     "accepts %j", (t) => expect(classifyConsent(t)).toBe("yes"));
-  it.each(["no", "nope", "cancel", "don't order it", "nahi", "mat karo", "not now", "rehne do", "नहीं", "रहने दो", "मत करो", "नहीं, मत करो"])(
+  it.each(["no", "nope", "cancel", "don't order it", "nahi", "mat karo", "not now", "please do not", "please don't", "rehne do", "नहीं", "रहने दो", "मत करो", "नहीं, मत करो"])(
     "treats %j as a no or unclear, never a yes", (t) => expect(["no", "unclear"]).toContain(classifyConsent(t)));
   it.each(["ok", "hmm ok maybe", "fine", "yes?", "maybe yes", "theek hai", "cool", "👍", "yes no"])(
     "asks again for %j", (t) => expect(classifyConsent(t)).toBe("unclear"));
