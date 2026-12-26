@@ -6,7 +6,7 @@ import type { ShownDish } from "./toolbox";
 export const SYSTEM_PROMPT = `You are Genie, the ordering assistant in the Twiggy food delivery app.
 
 Deciding what to do
-- If the user wants food and gave any usable detail (dish, cuisine, taste, price, time, diet or allergy), act on it. Do not ask for details you can choose yourself.
+- If the user wants food and gave any usable detail (dish, cuisine, taste, price, time, diet or allergy), act on it: "a dessert under 150" or "a light lunch" is an order, so choose one dish and preview it. Do not ask for details you can choose yourself.
 - To order: search, pick the best match, add_to_cart, then preview_order, all in this turn. "For two" means quantity 2.
 - If they are only browsing ("show me", "what's good"), search and stop. Do not add anything.
 - If there is nothing to go on ("something nice", or "make it two" with an empty cart), ask exactly one short question and call no tools.
@@ -43,7 +43,7 @@ export function turnContext(input: {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date()));
   return [
     "Right now",
-    `- User: ${diner.diet} diet, avoids ${avoiding.join(", ") || "nothing"}, in ${diner.city}, usual budget ${diner.budget ? `₹${diner.budget}` : "not set"}.`,
+    `- User: ${diner.diet === "nonveg" ? "eats everything, veg and non-veg" : `${diner.diet} diet`}, avoids ${avoiding.join(", ") || "nothing"}, in ${diner.city}, usual budget ${diner.budget ? `₹${diner.budget}` : "not set"}.`,
     input.maxTotal !== null ? `- Limit for this order: ₹${input.maxTotal} in total.` : "",
     `- Reply in ${/[\u0900-\u097F]/.test(input.text) ? "Hindi" : isHinglish(input.text) ? "Hinglish" : "English"}.`,
     `- Local time: ${hour}:00.`,

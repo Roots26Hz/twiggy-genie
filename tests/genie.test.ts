@@ -6,7 +6,7 @@ import type { GenieMessage } from "../src/lib/genie";
 import { openMcpSession } from "../src/server/agent/mcp-client";
 import type { Candidate } from "../src/server/agent/providers";
 import { inMentionedOrder, initialState, type AgentState } from "../src/server/agent/toolbox";
-import { runTurn } from "../src/server/agent/turn";
+import { plainText, runTurn } from "../src/server/agent/turn";
 import type { Db } from "../src/server/db/client";
 import { llmUsage, type User } from "../src/server/db/schema";
 import { changeCart, viewCart } from "../src/server/domain/cart";
@@ -170,6 +170,28 @@ it("asks what to eat when the first message is a bare yes", async () => {
   const reply = await chat(user).send("yes", [scripted([{ tool: "add_to_cart", args: { dish_id: "D0001" } }])]);
   expect(reply.text).toContain("What would you like to eat?");
   expect((await viewCart(db, user)).items).toEqual([]);
+});
+
+it("does not show a bill after a failed cart change until the model has corrected it", async () => {
+  const { user } = await makeUser(db);
+  const genie = chat(user);
+  await genie.send("order the mysore masala dosa", [scripted([{ tool: "add_to_cart", args: { dish_id: "D0001" } }, { tool: "preview_order" }])]);
+  const before = (await viewCart(db, user)).items[0]!;
+  const reply = await genie.send("swap it for something milder", [
+    scripted([
+      { parallel: [{ tool: "add_to_cart", args: { dish_id: "D0009", mode: "set", quantity: 0 } }, { tool: "add_to_cart", args: { dish_id: "D0002" } }, { tool: "preview_order" }] },
+      { tool: "add_to_cart", args: { dish_id: "D0001", mode: "set", quantity: 0 } },
+      { tool: "preview_order" },
+    ]),
+  ]);
+  const after = await viewCart(db, user);
+  expect(before.dish_id).toBe("D0001");
+  expect(after.items.map((i) => i.dish_id)).toEqual(["D0002"]);
+  expect(reply.confirm).toEqual({ stage: 1, total: after.total });
+});
+
+it("shows plain text when a model sends markdown", () => {
+  expect(plainText("**Two options:**\n\n- Idli Sambar\n- Medu Vada")).toBe("Two options:\nIdli Sambar\nMedu Vada");
 });
 
 it("lists shown dishes in the order the reply named them", () => {

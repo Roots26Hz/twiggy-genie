@@ -23,7 +23,8 @@ interface Intent {
 
 const fail = (condition: boolean, message: string) => (condition ? [message] : []);
 const changedCart = (t: Turn) => t.calls.some((c) => c.name === "add_to_cart" && !(c.output as { error?: unknown }).error);
-const questions = (t: Turn) => (t.text.match(/\?/g) ?? []).length;
+/** "Please tell me what you want two of." asks just as clearly as a question mark. */
+const questions = (t: Turn) => (t.text.match(/\?/g) ?? []).length || (/\b(tell me|let me know)\b/i.test(t.text) ? 1 : 0);
 const offersOther = (t: Turn) => t.calls.some((c) => c.name === "search_restaurants" && ((c.output as { restaurants?: unknown[] }).restaurants?.length ?? 0) > 0);
 const names = (o: { items: { name: string }[] }) => o.items.map((i) => i.name.toLowerCase());
 

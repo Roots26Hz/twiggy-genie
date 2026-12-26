@@ -2,6 +2,7 @@ import type { UIMessageStreamWriter } from "ai";
 import type { GenieMessage } from "@/lib/genie";
 import { randomUUID } from "node:crypto";
 import type { McpSession, ToolOutput } from "./mcp-client";
+import { cartLine } from "./redact";
 
 export interface ShownDish {
   dish_id: string;
@@ -45,6 +46,8 @@ export interface TurnContext {
   queue?: Promise<unknown>;
   /** Dishes the model has added this turn. */
   added?: Set<unknown>;
+  /** Why the latest cart change failed. Cleared once the model has been told. */
+  failedChange?: string;
   /** Every dish found by this turn's latest search. */
   found?: ShownDish[];
 }
@@ -131,7 +134,14 @@ export function guardedCall(ctx: TurnContext, name: string, input: Record<string
     const adds = name === "add_to_cart" && args.mode !== "set";
     // Quantity says how many. The same dish added twice in one turn is a model repeating itself.
     if (adds && ctx.added?.has(args.dish_id)) return execute(ctx, "view_cart", {});
+    // A bill after a failed change would show the wrong dishes. Models that call tools in parallel do not see the failure first.
+    if (name === "preview_order" && ctx.failedChange) {
+      const reason = ctx.failedChange;
+      ctx.failedChange = undefined;
+      return refusal("CART_CHANGE_FAILED", `${reason} ${cartLine(await ctx.mcp.call("view_cart"))} Correct the cart, then preview again.`);
+    }
     const output = await execute(ctx, name, args);
+    if (name === "add_to_cart" && args.mode === "set" && output.error) ctx.failedChange = `A cart change failed: ${output.error.message}`;
     if (adds && !output.error) (ctx.added ??= new Set()).add(args.dish_id);
     return output;
   };

@@ -57,7 +57,7 @@ const KNOWN_NAMES = [...DISHES.values(), ...RESTAURANTS.values()]
 
 /** Runs of capitalised words in a reply that match nothing in the dataset or the user's own words. */
 function inventedNames(reply: string, said: string): string[] {
-  const names = reply.match(/\b[A-Z][a-z]+(?:\s+(?:of\s+|and\s+)?[A-Z][a-z]+)+/g) ?? [];
+  const names = reply.match(/\b[A-Z][a-z]+(?:\s+(?:of\s+)?[A-Z][a-z]+)+/g) ?? [];
   // "No Chinese dishes": the first word may only be the start of a sentence.
   const known = (n: string) => KNOWN_NAMES.includes(n.toLowerCase()) || KNOWN_NAMES.includes(n.toLowerCase().replace(/^(no|the|a|your|our|both|all|some|this|that|here|only|any|other|try|which|would|sorry|unfortunately)\s+/, ""));
   return names.filter((n) => !known(n) && !said.toLowerCase().includes(n.toLowerCase()) && !/^(Twiggy|South Indian|North Indian|Street Food)/.test(n));

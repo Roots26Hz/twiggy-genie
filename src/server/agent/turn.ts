@@ -162,6 +162,15 @@ async function withinDailyLimits({ db, user }: TurnInput): Promise<boolean> {
   return (await takeSlot(db, `genie:${user.id}`, PER_USER_DAILY_TURNS, DAY)) && takeSlot(db, "genie:all", everyone, DAY);
 }
 
+/** Chat bubbles show plain text, and some models send markdown whatever the prompt says. */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(/\*\*|__|`/g, "")
+    .replace(/^\s*(?:#+|[-*•])\s+/gm, "")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
 type StepUsage = { inputTokens?: number; outputTokens?: number };
 
 /** One row per provider request. Successful attempts line up with model steps, in order. */
@@ -211,18 +220,23 @@ async function runModelTurn(input: TurnInput, ctx: TurnContext, cart: ToolOutput
   let cartTouched = false;
   let reply = "";
   // Replies are a sentence or two. Holding each until it is whole means a dropped connection never shows half of one.
-  const held: Parameters<typeof ctx.writer.write>[0][] = [];
+  let held = "";
   for await (const chunk of toUIMessageStream<ToolSet, GenieMessage>({ stream: result.stream, sendStart: false, sendFinish: false, sendReasoning: false })) {
     if (chunk.type === "error") break;
     if (chunk.type === "text-delta" || chunk.type.startsWith("tool-")) produced = true;
-    if (chunk.type === "text-start" || chunk.type === "text-delta") {
-      if (chunk.type === "text-delta") reply += chunk.delta;
-      held.push(chunk);
+    if (chunk.type === "text-start") continue;
+    if (chunk.type === "text-delta") {
+      held += chunk.delta;
       continue;
     }
     if (chunk.type === "text-end") {
-      for (const part of held.splice(0)) ctx.writer.write(part);
+      const whole = plainText(held);
+      held = "";
+      if (!whole) continue;
+      say(ctx, whole);
+      reply += `${whole}\n`;
       committed = true;
+      continue;
     }
     if (chunk.type === "tool-input-available" && !READ_ONLY.has(chunk.toolName)) {
       committed = true;

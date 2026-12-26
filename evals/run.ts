@@ -63,6 +63,7 @@ async function runOne(scenario: Scenario): Promise<Result | null> {
   problems.push(...s.turns.flatMap((t) => (t.error ? [`error shown to the user: ${t.error}`] : [])));
   for (const t of s.turns) {
     if (/lost my connection/i.test(t.text)) problems.push("the reply was cut off");
+    if (/\*\*|^\s*#/m.test(t.text)) problems.push("the reply contains markdown");
     const hindi = /\b(hai|hain|nahi|mein|koi|kaunsa|aap|chahenge|kar dun)\b/i;
     if (hindi.test(t.text) && !/\b(kuch|mujhe|haan|kar do|dikhao)\b/i.test(t.user)) problems.push("replied in Hinglish to an English message");
   }
