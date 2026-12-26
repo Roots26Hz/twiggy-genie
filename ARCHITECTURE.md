@@ -141,5 +141,14 @@ Also `rate_limits` (fixed-window counters) and `llm_usage` (one row per provider
 ## Privacy
 
 Free AI tiers may use prompts for training. Email, phone and address are never sent to a model, and emails and phone numbers
-typed into chat are removed first. Tool results are trimmed to what the model needs. Voice uses the browser's own speech
-service, which in Chrome sends audio to Google.
+typed into chat are removed first. Tool results are trimmed to what the model needs. Voice recordings
+go to Groq's Whisper, or to Gemini if Groq is out of quota, and this app does not store them. The backup is the browser's own speech service,
+which in Chrome sends audio to Google.
+
+## Voice
+
+The browser records until the speaker pauses, converts to 16 kHz WAV and posts it to `/api/voice`. The browser's built-in recogniser was the first
+version, but in Chromium browsers without Google's service it fails silently.
+
+Whisper invents words for silence ("Thank you for watching!"), and an invented "yes" could place an order. So recordings it scores as
+probably not speech are dropped, and words it is unsure of go into the text box for the user to send.

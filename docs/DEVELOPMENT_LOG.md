@@ -37,3 +37,5 @@ in the README.
 | Eval | A swap removed the wrong id, ignored the error and showed a bill for both dishes | No bill is shown until a failed cart change is corrected |
 | Eval | A non-veg diner was told a veg menu did not suit them | The prompt says "eats everything, veg and non-veg" |
 | Eval | A model stalled mid-reply and the chat hung | A stream silent for 10 seconds counts as a dropped connection |
+| Trying it by hand | Voice did nothing in some browsers. The test had replaced the recogniser, so it could not notice | Record in the browser and transcribe on the server; test with real audio through the microphone input |
+| Reading the consent code | "हाँ कर दो" in Hindi script was not taken as a yes | Added Hindi-script phrases |

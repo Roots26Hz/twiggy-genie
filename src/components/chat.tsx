@@ -48,7 +48,9 @@ export function Chat({ conversationId, initialMessages, starters, onSearch, onBu
   const conversation = useRef(conversationId);
   const [input, setInput] = useState("");
   const [lang, setLang] = useState<"en-IN" | "hi-IN">("en-IN");
-  const [readAloud, setReadAloud] = useState(false);
+  /** Null until the user decides: then speaking to Genie turns spoken replies on. */
+  const [readAloudChoice, setReadAloud] = useState<boolean | null>(null);
+  const readAloud = readAloudChoice ?? false;
   const seen = useRef(new Set<string>());
   const end = useRef<HTMLDivElement>(null);
 
@@ -75,7 +77,14 @@ export function Chat({ conversationId, initialMessages, starters, onSearch, onBu
     [busy, clearError, sendMessage, setInput],
   );
 
-  const voice = useVoice({ onText: setInput, onFinal: send });
+  const sendSpoken = useCallback(
+    (text: string) => {
+      setReadAloud((choice) => choice ?? true);
+      send(text);
+    },
+    [send],
+  );
+  const voice = useVoice({ onText: setInput, onFinal: sendSpoken });
   useEffect(() => {
     speakRef.current = readAloud ? voice.speak : () => undefined;
   }, [readAloud, voice.speak]);
@@ -165,17 +174,17 @@ export function Chat({ conversationId, initialMessages, starters, onSearch, onBu
             rows={1}
             maxLength={1000}
             aria-label="Message to Genie"
-            placeholder={voice.listening ? "Listening" : "Something spicy under 300"}
+            placeholder={voice.state === "listening" ? "Listening. Pause when you are done" : voice.state === "writing" ? "Writing down what you said" : "Something spicy under 300"}
             className="field-sizing-content max-h-32 min-h-10 flex-1 resize-none bg-transparent px-2 py-2 outline-none placeholder:text-muted"
           />
           {voice.canListen && (
             <button
               type="button"
-              className={`grid size-10 shrink-0 place-items-center rounded-full ${voice.listening ? "bg-marigold" : "hover:bg-well"}`}
-              onClick={() => (voice.listening ? voice.stop() : voice.listen(lang))}
-              disabled={busy}
-              aria-pressed={voice.listening}
-              aria-label={voice.listening ? "Stop listening" : "Speak to Genie"}
+              className={`grid size-10 shrink-0 place-items-center rounded-full ${voice.state === "listening" ? "bg-marigold" : "hover:bg-well"}`}
+              onClick={() => (voice.state === "listening" ? voice.stop() : void voice.listen(lang))}
+              disabled={busy || voice.state === "writing"}
+              aria-pressed={voice.state === "listening"}
+              aria-label={voice.state === "listening" ? "Stop listening" : "Speak to Genie"}
             >
               <Mic className="size-5" strokeWidth={1.75} aria-hidden />
             </button>

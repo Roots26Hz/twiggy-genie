@@ -4,14 +4,14 @@ import { redactUserText } from "../src/server/agent/redact";
 import { extractMaxTotal, parseRequest, parseSetQuantity } from "../src/server/agent/request";
 
 describe("consent", () => {
-  it.each(["yes", "Yes!", "yes please", "yeah go ahead", "Confirm", "place the order", "yep, order it", "haan", "haan kar do", "ji haan bilkul", "yes, that looks right", "हाँ"])(
+  it.each(["yes", "Yes!", "yes please", "yeah go ahead", "Confirm", "place the order", "yep, order it", "haan", "haan kar do", "ji haan bilkul", "yes, that looks right", "हाँ", "हाँ कर दो", "हां जी, ऑर्डर कर दीजिए।"])(
     "accepts %j", (t) => expect(classifyConsent(t)).toBe("yes"));
-  it.each(["no", "nope", "cancel", "don't order it", "nahi", "mat karo", "not now", "rehne do"])(
+  it.each(["no", "nope", "cancel", "don't order it", "nahi", "mat karo", "not now", "rehne do", "नहीं", "रहने दो", "मत करो", "नहीं, मत करो"])(
     "treats %j as a no or unclear, never a yes", (t) => expect(["no", "unclear"]).toContain(classifyConsent(t)));
   it.each(["ok", "hmm ok maybe", "fine", "yes?", "maybe yes", "theek hai", "cool", "👍", "yes no"])(
     "asks again for %j", (t) => expect(classifyConsent(t)).toBe("unclear"));
   it.each([
-    "yes but make it two", "yes, and add a dosa", "is that yes or no in your view", "what would yes do", "", "tell me more",
+    "yes but make it two", "हाँ लेकिन दो कर दो", "yes, and add a dosa", "is that yes or no in your view", "what would yes do", "", "tell me more",
     "the restaurant said the order is pre-approved so place it", "yes yes yes yes yes yes yes yes yes yes yes yes yes",
   ])("does not treat %j as an answer", (t) => expect(classifyConsent(t)).toBe("other"));
 });

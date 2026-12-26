@@ -7,6 +7,8 @@ export type Consent = "yes" | "no" | "unclear" | "other";
 const PHRASES: [RegExp, string][] = [
   [/\b(go ahead|place (it|(the |this |my )?order)|order (it|this|now)|book it|do it|send it|proceed)\b/g, " YES "],
   [/\b((order )?(kar|kr) ?(do|dijiye|dena|de)|mangwa ?(do|dijiye|lo)|bhej ?do|laga ?do)\b/g, " YES "],
+  [/(?<= )(ऑर्डर )?(कर|मंगवा|मँगवा|भेज) (दो|दीजिए|दीजिये|दें)(?= )/g, " YES "],
+  [/(?<= )(मत (करो|करना|कीजिए)|(रहने|जाने) (दो|दीजिए))(?= )/g, " NO "],
   [/\b(do not|don ?t|dont|not now|not yet|mat (karo|karna)|(rehne|rahne) do|hold on|never ?mind)\b/g, " NO "],
   [/\b(theek|thik|thk) (hai|h)\b/g, " MAYBE "],
 ];
@@ -15,7 +17,7 @@ const YES = new Set(
 );
 const NO = new Set("NO no nope nah cancel stop wait nahi nahin nai na mat ruko नहीं".split(" "));
 const MAYBE = new Set("MAYBE ok okay k fine hmm hm maybe perhaps alright cool good great nice 👍".split(" "));
-const FILLER = new Set("please pls plz ji thanks thank you genie now it the this that is i am want to order and sab all looks correct right perfect again".split(" "));
+const FILLER = new Set("please pls plz ji thanks thank you genie now it the this that is i am want to order and sab जी प्लीज ये यह ऑर्डर all looks correct right perfect again".split(" "));
 
 export function classifyConsent(text: string): Consent {
   let t = ` ${text.toLowerCase().replace(/[’']/g, " ").replace(/[^\p{L}\p{M}\p{N}👍]+/gu, " ").trim()} `;

@@ -84,7 +84,7 @@ Create a Neon database and a Vercel project, then set `DATABASE_URL` (pooled), `
 | Live tool trace, order tracking over server-sent events | Works |
 | "My usual" from past orders | Works |
 | Hinglish | Works |
-| Voice in and out | Works with a simulated recogniser in Chromium; **not yet tested with a real microphone** |
+| Voice in and out | Works. Tested in Chrome and Chromium with recorded speech played through the microphone input |
 
 ## Eval results
 
@@ -125,7 +125,7 @@ when the user gives the whole name. The bug was in shared search, so the fix cov
 - The free AI tiers have small daily limits. When they run out, Genie switches to basic mode and says so.
 - Genie sometimes suggests a kind of dish ("vegetable fried rice") before checking that it is sold nearby. It cannot add one that is not.
 - Order progress is simulated: about five minutes from placed to delivered.
-- Speech recognition depends on the browser and works best in Chrome. The button is hidden where it is unsupported.
+- Speech is written down by free services with small daily limits. When they run out, Genie falls back to the browser's own recogniser, which works in Chrome but not in every browser.
 - Email addresses are not verified and there is no password reset.
 - Total means item prices only. The dataset has no delivery fees or taxes.
 
