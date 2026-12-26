@@ -42,7 +42,8 @@ const NON_FOOD = new Set(
     "without no not dairy gluten soy peanut nut tree office home friend family people person rating rated star above budget " +
     "limit total jaldi rupee make it add show find suggest give send search looking have craving can that whatever recommend " +
     "recommends they what which where is are there today tonight now also just really very too menu open under below 'm im am " +
-    "allergen veggie vegetarian vegan non eggetarian ka ki ke hai ho se mein ek do bhai yaar liye wala wali andar kam tak").split(" "),
+    "allergen veggie vegetarian vegan non eggetarian ka ki ke hai ho se mein ek do bhai yaar liye wala wali andar kam tak " +
+    "keep total same whole cart also first second third pehla doosra dusra teesra fine").split(" "),
 );
 
 /** Reads the parts of a request that do not need a language model. */
@@ -66,7 +67,7 @@ export function parseRequest(text: string): ParsedRequest {
     minRating: rating ? Number(rating[1] ?? rating[2]) : undefined,
     vegOnly: /\b(veg|vegetarian|veggie)\b/.test(t) && !/\bnon[\s-]?veg/.test(t),
     avoid: extractAllergensFromText(text),
-    wantsOrder: /\b(order|get me|i want|i'd like|i would like|mangwao|mangwa|chahiye|send me|bring me|need|please)\b/.test(t) || forN !== null,
+    wantsOrder: /\b(order|add|get me|i want|i'd like|i would like|mangwao|mangwa|chahiye|send me|bring me|need|please)\b/.test(t) || forN !== null,
   };
 }
 

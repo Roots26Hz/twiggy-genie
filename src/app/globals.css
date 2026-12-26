@@ -1,26 +1,242 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: Solstice (dealt 2/3, seed food-ordering-web-app-indian-3628)
+ * nav: top bar · signature: the bill that waits for a yes · states: loading, empty, error, full · solstice: long-light
+ * axes: light/high-contrast-serif/warm · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: R, surfaces cooled from cream to near-white so food photographs carry the colour */
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --paper: oklch(98.6% 0.005 80);
+  --paper-2: oklch(99.8% 0.005 80);
+  --paper-3: oklch(95.6% 0.011 80);
+  --ink: oklch(25% 0.035 45);
+  --ink-2: oklch(38% 0.03 48);
+  --muted: oklch(49% 0.028 52);
+  --rule: oklch(90% 0.014 76);
+  --rule-strong: oklch(70% 0.03 65);
+  --accent: oklch(54% 0.2 27);
+  --accent-deep: oklch(47% 0.18 27);
+  --accent-ink: oklch(99% 0.005 80);
+  --marigold: oklch(83% 0.155 80);
+  --marigold-soft: oklch(95.5% 0.045 86);
+  --veg: oklch(47% 0.13 148);
+  --egg: oklch(62% 0.14 75);
+  --nonveg: oklch(46% 0.15 27);
+  --success-soft: oklch(95.5% 0.035 150);
+  --error-soft: oklch(95.5% 0.025 27);
+  --shadow-slip: 0 1px 2px oklch(25% 0.035 45 / 0.08), 0 10px 28px -14px oklch(25% 0.035 45 / 0.28);
+  --slip-edge: oklch(25% 0.035 45 / 0.12);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-*: initial;
+  --color-paper: var(--paper);
+  --color-surface: var(--paper-2);
+  --color-well: var(--paper-3);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-ink: var(--accent-ink);
+  --color-marigold: var(--marigold);
+  --color-marigold-soft: var(--marigold-soft);
+  --color-veg: var(--veg);
+  --color-egg: var(--egg);
+  --color-nonveg: var(--nonveg);
+  --color-success-soft: var(--success-soft);
+  --color-error-soft: var(--error-soft);
+  --color-transparent: transparent;
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-yeseva), ui-serif, Georgia, serif;
+  --shadow-slip: var(--shadow-slip);
+  --ease-out: var(--ease);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    scrollbar-color: var(--rule-strong) transparent;
+  }
+  html,
+  body {
+    overflow-x: clip;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-synthesis: none;
+    line-height: 1.1;
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--marigold) 45%, transparent);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .btn {
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 999px;
+    padding: 8px 20px;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    transition:
+      background-color 120ms var(--ease),
+      color 120ms var(--ease),
+      transform 120ms var(--ease);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-deep);
+  }
+  .btn-quiet {
+    background: var(--paper-2);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--rule-strong);
+  }
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--paper-3);
+  }
+  .link {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  .link:hover {
+    text-decoration-color: var(--accent);
+    color: var(--accent-deep);
+  }
+  .field {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid var(--rule-strong);
+    background: var(--paper-2);
+    padding: 8px 12px;
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  .field::placeholder {
+    color: var(--muted);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--accent);
+  }
+  .chip {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 8px;
+    border-radius: 999px;
+    padding: 4px 16px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    background: var(--paper-2);
+    box-shadow: inset 0 0 0 1px var(--rule-strong);
+    transition: background-color 120ms var(--ease);
+  }
+  .chip:hover {
+    background: var(--paper-3);
+  }
+  .chip[aria-pressed="true"],
+  .chip[aria-current="true"],
+  .chip:has(input:checked) {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: none;
+  }
+  .chip:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* The bill: a till slip with a torn lower edge. */
+  .slip {
+    --tooth: 10px;
+    background: var(--paper-2);
+    padding-bottom: calc(var(--tooth) + 16px);
+    -webkit-mask:
+      conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% 100% / var(--tooth) 51% repeat-x,
+      linear-gradient(black, black) top / 100% 50% no-repeat;
+    mask:
+      conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% 100% / var(--tooth) 51% repeat-x,
+      linear-gradient(black, black) top / 100% 50% no-repeat;
+  }
+  .slip-shadow {
+    filter: drop-shadow(0 1px 1px var(--slip-edge)) drop-shadow(0 8px 14px var(--slip-edge));
+  }
+  .hairline {
+    --hairline-plate: var(--paper-2);
+    --hairline-hi: var(--accent);
+    --hairline-edge: var(--ink-2);
+    --hairline-mid: var(--rule-strong);
+    --hairline-lo: var(--rule);
+  }
+  .skeleton {
+    border-radius: 6px;
+    background: var(--paper-3);
+  }
+  .enter {
+    animation: enter 220ms var(--ease) both;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

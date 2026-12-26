@@ -40,10 +40,11 @@ export async function runBasicTurn(ctx: TurnContext, cart: ToolOutput): Promise<
   }
 
   const ordinal = /\b(first|1st|pehla|second|2nd|doosra|dusra|third|3rd|teesra)\b/.exec(t)?.[1];
-  if (ordinal && ctx.state.shown.length) {
+  if (ordinal) {
     const index = /^(f|1|p)/.test(ordinal) ? 0 : /^(s|2|d)/.test(ordinal) ? 1 : 2;
     const pick = ctx.state.shown[index];
     if (pick) return addAndPreview(ctx, pick.dish_id, parseRequest(text).quantity ?? 1, items);
+    if (!parseRequest(text).tokens.length) return say(ctx, "There is no such dish in my last answer. Which dish would you like?");
   }
   const id = /\bD\d{4}\b/i.exec(text)?.[0];
   if (id) return addAndPreview(ctx, id.toUpperCase(), parseRequest(text).quantity ?? 1, items);
@@ -52,7 +53,7 @@ export async function runBasicTurn(ctx: TurnContext, cart: ToolOutput): Promise<
   const named = /\bfrom (?:the )?((?:[A-Z][\w']*\s?)+\d*)/.exec(text)?.[1]?.trim();
   if (named) return orderFromRestaurant(ctx, named, items);
 
-  return search(ctx, items);
+  return search(ctx, items, cart.restaurant?.name);
 }
 
 async function orderFromRestaurant(ctx: TurnContext, name: string, items: ToolOutput[]) {
@@ -65,9 +66,19 @@ async function orderFromRestaurant(ctx: TurnContext, name: string, items: ToolOu
     const reason = closed ? `${name} is closed right now.` : `I can't find a restaurant called ${name} in ${found.user.city}.`;
     return say(ctx, `${reason} ${found.restaurants.length ? "Did you mean one of these?" : "Which other place or dish would you like?"}`);
   }
+  const quantity = parseRequest(ctx.userText).quantity ?? 1;
+  const wanted = parseRequest(ctx.userText.replace(name, " ")).tokens.filter((w) => w !== "rated" && w !== "top");
+  if (wanted.length) {
+    const exact = await tracedCall(ctx, "search_restaurants", { query: `${wanted.join(" ")} ${name}` });
+    if (exact.error) return say(ctx, exact.error.message);
+    if (exact.notes.some((n: string) => n.startsWith("No exact match")) || !exact.restaurants.length) {
+      return say(ctx, `${name} has no "${wanted.join(" ")}" that suits you. Would you like something else from there?`);
+    }
+    return addAndPreview(ctx, exact.restaurants[0].dishes[0].dish_id, quantity, items);
+  }
   const dish = match.dishes[0];
   say(ctx, `Their best rated dish that suits you is ${dish.name}.`);
-  return addAndPreview(ctx, dish.dish_id, parseRequest(ctx.userText).quantity ?? 1, items);
+  return addAndPreview(ctx, dish.dish_id, quantity, items);
 }
 
 async function editCart(
@@ -114,7 +125,7 @@ async function swapItem(ctx: TurnContext, target: ToolOutput) {
   return preview(ctx);
 }
 
-async function search(ctx: TurnContext, items: ToolOutput[]) {
+async function search(ctx: TurnContext, items: ToolOutput[], cartRestaurant?: string) {
   const r = parseRequest(ctx.userText);
   const usual = /\b(usual|same as last|last time|phir se|again)\b/i.test(ctx.userText);
   const filters = {
@@ -129,7 +140,14 @@ async function search(ctx: TurnContext, items: ToolOutput[]) {
     return say(ctx, "Happy to help. What are you in the mood for: a particular dish, a cuisine, or something under a certain price?");
   }
   const query = r.tokens.join(" ");
-  const found = await tracedCall(ctx, "search_restaurants", { ...(query ? { query } : {}), ...filters });
+  const isInexact = (o: ToolOutput) => o.notes.some((n: string) => n.startsWith("No exact match"));
+  let found: ToolOutput | null = null;
+  if (query && cartRestaurant) {
+    // A cart holds one restaurant, so look there first.
+    const here = await tracedCall(ctx, "search_restaurants", { query: `${query} ${cartRestaurant}`, ...filters });
+    if (!here.error && here.restaurants.length && !isInexact(here)) found = here;
+  }
+  found ??= await tracedCall(ctx, "search_restaurants", { ...(query ? { query } : {}), ...filters });
   if (found.error) return say(ctx, found.error.message);
 
   if (usual) {
@@ -141,9 +159,9 @@ async function search(ctx: TurnContext, items: ToolOutput[]) {
     const why = found.notes[0] ?? "I couldn't find a match.";
     if (!query) return say(ctx, `${why} Want me to relax one of those limits?`);
     const other = await tracedCall(ctx, "search_restaurants", filters);
-    return say(ctx, other.restaurants?.length ? `${why} Here are some dishes that do suit you.` : why);
+    return say(ctx, other.restaurants?.length ? `${why} Here are some dishes that do suit you.` : `${why} Would you like to try another dish or a higher price?`);
   }
-  const inexact = found.notes.some((n: string) => n.startsWith("No exact match"));
+  const inexact = isInexact(found);
   if (r.wantsOrder && !inexact) {
     const dish = found.restaurants[0].dishes[0];
     say(ctx, `${dish.name} from ${found.restaurants[0].name} fits best.`);

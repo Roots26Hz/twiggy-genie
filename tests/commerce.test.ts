@@ -46,6 +46,23 @@ describe("search", () => {
     const result = await searchRestaurants(db, user, { query: "paneer biryani" });
     expect(result.notes.join(" ")).toContain("No exact match");
   });
+  it("does not mistake a restaurant's name for the food it sells", async () => {
+    const { user: delhi } = await makeUser(db, { city: "Delhi" });
+    const biryani = await searchRestaurants(db, delhi, { query: "chicken biryani" });
+    expect(biryani.notes[0]).toMatch(/^No exact match/);
+    const { user: mumbai } = await makeUser(db, { city: "Mumbai" });
+    const dessert = await searchRestaurants(db, mumbai, { query: "dessert" });
+    expect(dessert.restaurants).toEqual([]);
+    expect(dessert.notes[0]).toMatch(/^Nothing on any menu/);
+  });
+
+  it("finds a dish at a restaurant given by name", async () => {
+    const { user: delhi } = await makeUser(db, { city: "Delhi" });
+    const result = await searchRestaurants(db, delhi, { query: "jeera rice Tadka Express 33" });
+    expect(result.restaurants.map((r) => r.name)).toEqual(["Tadka Express 33"]);
+    expect(result.restaurants[0]!.dishes.every((d) => d.name.startsWith("Jeera Rice"))).toBe(true);
+  });
+
   it("never lists closed restaurants, but names them when asked for", async () => {
     const { user } = await makeUser(db);
     const result = await searchRestaurants(db, user, { query: "Spice Junction 13" });

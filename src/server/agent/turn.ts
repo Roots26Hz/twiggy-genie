@@ -35,6 +35,8 @@ export interface TurnInput {
   state: AgentState;
   history: ModelMessage[];
   text: string;
+  /** A button press that needs no interpretation. */
+  action?: "preview";
   writer: UIMessageStreamWriter<GenieMessage>;
   signal?: AbortSignal;
   /** Tests pass their own. Left out, the configured free tiers are used. */
@@ -49,6 +51,13 @@ export async function runTurn(input: TurnInput): Promise<void> {
   state.avoid = [...new Set([...state.avoid, ...extractAllergensFromText(text)])];
   const ctx: TurnContext = { mcp: input.mcp, state, userText: text, statedMaxTotal, writer, toolCalls: 0 };
 
+  if (input.action === "preview") {
+    state.pending = null;
+    const preview = await tracedCall(ctx, "preview_order");
+    if (preview.error) say(ctx, preview.error.message);
+    else askForConfirmation(ctx, 1);
+    return;
+  }
   if (await handleConfirmation(ctx)) return;
 
   const cart = await ctx.mcp.call("view_cart");
@@ -201,7 +210,17 @@ async function runModelTurn(input: TurnInput, ctx: TurnContext, cart: ToolOutput
   if (input.signal?.aborted) return true;
   if (!failure) {
     if (!produced) return false;
-    ctx.writer.write({ type: "data-engine", data: { mode: "ai" } });
+    const answered = attempts.filter((a) => a.outcome === "ok");
+    ctx.writer.write({
+      type: "data-engine",
+      data: {
+        mode: "ai",
+        models: [...new Set(answered.map((a) => a.model))],
+        requests: attempts.length,
+        input_tokens: steps.reduce((n, s) => n + (s.inputTokens ?? 0), 0),
+        output_tokens: steps.reduce((n, s) => n + (s.outputTokens ?? 0), 0),
+      },
+    });
     return true;
   }
   if (!produced) return false;

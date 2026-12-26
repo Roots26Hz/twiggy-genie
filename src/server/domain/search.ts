@@ -71,23 +71,27 @@ function stem(word: string): string {
 }
 
 export function queryTokens(query: string): string[] {
-  return query
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .split(" ")
-    .filter((w) => w && !FILLER.has(w))
+  return words(query)
+    .filter((w) => !FILLER.has(w))
     .map(stem);
 }
 
-/** Share of query words found in the dish, its restaurant or its cuisine (0 to 1). */
-function relevance(tokens: string[], dish: Dish, restaurant: Restaurant): number {
+const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter(Boolean);
+
+/** Food words that also appear in restaurant names: "Sweet Point" sells no dessert, "Biryani Express" sells rolls. */
+const FOOD_IN_NAMES = new Set([...Object.keys(QUERY_SYNONYMS), ...Object.values(QUERY_SYNONYMS), "dosa", "chaat", "masala", "tadka", "spice", "grill", "tiffin"]);
+
+/**
+ * Share of query words found in the dish, its cuisine or its restaurant (0 to 1).
+ * A food word in a restaurant's name counts only when the query gives the whole name.
+ */
+function relevance(tokens: string[], typed: Set<string>, dish: Dish, restaurant: Restaurant): number {
   if (!tokens.length) return 1;
-  const words = `${dish.name} ${restaurant.name} ${restaurant.cuisine}`
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .split(" ")
-    .map(stem);
-  return tokens.filter((t) => words.includes(t)).length / tokens.length;
+  const food = new Set(words(`${dish.name} ${restaurant.cuisine}`).map(stem));
+  const nameWords = words(restaurant.name);
+  const wholeName = nameWords.filter((w) => !/^\d+$/.test(w)).every((w) => typed.has(w));
+  const name = new Set(nameWords.filter((w) => wholeName || !FOOD_IN_NAMES.has(w)).map(stem));
+  return tokens.filter((t) => food.has(t) || name.has(t)).length / tokens.length;
 }
 
 async function orderCounts(db: Db, userId: string): Promise<Map<string, number>> {
@@ -129,13 +133,14 @@ export async function searchRestaurants(db: Db, user: User, input: SearchInput) 
   const tokens = queryTokens(input.query ?? "").filter((t) => t !== "spicy" && t !== "teekha");
   const wantsSpicy = /\b(spicy|teekha|tikha)\b/i.test(input.query ?? "");
   const minSpice = input.min_spice ?? (wantsSpicy ? 3 : undefined);
+  const typed = new Set(words(input.query ?? ""));
   const cuisine = input.cuisine?.trim().toLowerCase();
 
   const matching: Candidate[] = [];
   const closed = new Map<string, Restaurant>();
   for (const dish of allDishes) {
     const restaurant = byId.get(dish.restaurantId)!;
-    const score = relevance(tokens, dish, restaurant);
+    const score = relevance(tokens, typed, dish, restaurant);
     if (score < 0.5) continue;
     if (cuisine && !restaurant.cuisine.toLowerCase().includes(stem(cuisine))) continue;
     if (!restaurant.isOpen) {

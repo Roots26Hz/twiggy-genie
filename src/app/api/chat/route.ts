@@ -14,12 +14,14 @@ export const maxDuration = 120;
 const chatSchema = z.object({
   conversation_id: z.uuid().optional(),
   text: z.string().trim().min(1, "Type a message").max(1000, "Keep messages under 1,000 characters"),
+  /** Set by the cart's Review button. Handled by code, without a model. */
+  action: z.literal("preview").optional(),
 });
 
 /** The browser sends only its new message. History and agent state live on the server. */
 export const POST = userRoute(async ({ db, user, request }) => {
   await enforceLimit(db, `chat:${user.id}`, 20, MINUTE);
-  const { conversation_id, text } = await parseBody(request, chatSchema);
+  const { conversation_id, text, action } = await parseBody(request, chatSchema);
   const conversation = await openConversation(db, user.id, conversation_id, text);
   const past = await loadMessages(db, conversation.id);
   await saveMessage(db, conversation.id, { id: randomUUID(), role: "user", parts: [{ type: "text", text }] });
@@ -39,6 +41,7 @@ export const POST = userRoute(async ({ db, user, request }) => {
           state,
           history: modelHistory(past),
           text: redactUserText(text),
+          action,
           writer,
           signal: request.signal,
         });

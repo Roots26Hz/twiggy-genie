@@ -9,7 +9,7 @@ import { initialState, type AgentState } from "../src/server/agent/toolbox";
 import { runTurn } from "../src/server/agent/turn";
 import type { Db } from "../src/server/db/client";
 import { llmUsage, type User } from "../src/server/db/schema";
-import { viewCart } from "../src/server/domain/cart";
+import { changeCart, viewCart } from "../src/server/domain/cart";
 import { listOrders } from "../src/server/domain/orders";
 import { handleMcp } from "../src/server/mcp/handler";
 import { makeUser, testDb } from "./helpers";
@@ -51,12 +51,12 @@ function chat(user: User) {
   const state: AgentState = structuredClone(initialState);
   return {
     state,
-    async send(text: string, candidates: Candidate[] = []) {
+    async send(text: string, candidates: Candidate[] = [], action?: "preview") {
       const mcp = await openMcpSession(db, user.id, ((url: string | URL, init?: RequestInit) => handleMcp(db, new Request(url, init))) as typeof fetch);
       const stream = createUIMessageStream<GenieMessage>({
         execute: async ({ writer }) => {
           writer.write({ type: "start" });
-          await runTurn({ db, user, mcp, state, history: [], text, writer, candidates });
+          await runTurn({ db, user, mcp, state, history: [], text, writer, candidates, action });
           writer.write({ type: "finish" });
         },
         onError: (e) => {
@@ -143,6 +143,17 @@ describe("ordering with a model", () => {
     await c.send("cancel my order", [scripted([{ tool: "cancel_order", args: { order_id: order!.order_id } }, { text: "Cancelled." }])]);
     expect((await listOrders(db, user))[0]!.status).toBe("CANCELLED");
   });
+});
+
+it("previews from the cart button without a model, and still waits for yes", async () => {
+  const { user } = await makeUser(db);
+  const c = chat(user);
+  expect((await c.send("Review my order", [failing(500)], "preview")).confirm).toBeUndefined();
+  await changeCart(db, user, { dish_id: "D0001", quantity: 1 });
+  expect(await c.send("Review my order", [failing(500)], "preview")).toMatchObject({ tools: ["preview_order"], confirm: { stage: 1 } });
+  expect(await orderCount(user)).toBe(0);
+  await c.send("yes");
+  expect(await orderCount(user)).toBe(1);
 });
 
 describe("provider fallback", () => {
