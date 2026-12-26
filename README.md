@@ -94,7 +94,7 @@ dataset, not with the app's own safety code.
 
 | Run | Passed | Broke a hard rule | Tool calls per scenario | Time per turn |
 | --- | --- | --- | --- | --- |
-| Basic mode (rules, no AI) | 65 of 65 | 0 | 3.0 | 0.2 s |
+| Basic mode (rules, no AI) | 65 of 65 | 0 | 2.9 | 0.1 s |
 | AI mode (free Gemini, Groq and OpenRouter models) | 65 of 65 | 0 | 3.1 | 4.2 s |
 
 Read both rows with care. They come after fixes made against these same scenarios, so they show that known cases work, not that new
